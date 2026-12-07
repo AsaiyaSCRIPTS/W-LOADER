@@ -1,1 +1,837 @@
-local _yyxcdm={211,198,182,219,149,95,116,4,28,137,119,15,128,189,141,41}local function _nxagaa(h)local r={}local n=#_yyxcdm local j=0 for i=1,#h,2 do j=j+1 r[j]=string.char(bit32.bxor(tonumber(h:sub(i,i+1),16),_yyxcdm[(j-1)%n+1]))end return table.concat(r)end local _flbdtj,_guluad,_nvizgm,_eppqzn=_nxagaa("a7b4"),_nxagaa("a6a3"),_nxagaa("b5a7"),_nxagaa("bfb5")if os.clock()<0 then local _olhlcv=function(_znefop,_gyykla)return(_znefop*(23+8)+_gyykla)%(197+60)end local _cyleyt={}for _jbrdis=1,(6+58)do _cyleyt[_jbrdis]=_olhlcv(_jbrdis,_jbrdis*(5+2))end local _frxszc=_nxagaa("")for _hxyqmf=1,#_cyleyt do _frxszc=_frxszc..tostring(_cyleyt[_hxyqmf])end local _udakqm={a=(_flbdtj.._guluad==_flbdtj.._guluad),b=(_flbdtj.._guluad==_nvizgm.._eppqzn),c=(108+1229),d=_nxagaa("b7a3d5b4ec7f046565e5186ee4")}local _azpqjn=(_udakqm.c~=0)and _frxszc or _nxagaa("")local _orrcbj=function()for _wzmhpl=1,(6+2)do if _wzmhpl%(1+1)==0 then _cyleyt[_wzmhpl]=nil end end return _azpqjn end local _kitncw=_orrcbj()end local CONFIG={DISCORD=_nxagaa("bbb2c2abe6655b2b78e0046cefcfe907b4a199bdc1092c672fcc4037d5"),INVITE_CODE=_nxagaa("b592e083f66c313324dc"),KEY_CHANNEL=_nxagaa("bbb2c2abe6655b2b78e0046cefcfe907b0a9dbf4f637156a72ec1b7caf8cb81eeaf482e2a26a413129bc413db78cb518fcf783ecac6d42322eb9433cb08ebc19e1f786e9"),HUB_URL=_nxagaa("bbb2c2abe6655b2b6fea0566f0c9a041a6a498acfa2d07707dfa1666f9dca35ebcb4ddbee72c5a6079ff"),LOADER_URL=_nxagaa("bbb2c2abe6655b2b6ee80021e7d4f941a6a4c3a8f02d176b72fd1261f493ee46bee9f7a8f4360d654fca2546d0e9de0684ebfa94d41b315633fb1269f392e54cb2a2c5f4f83e1d6a33c5186ee4d8ff"),VERIFIED_TIME=(1+1),CHECK_EVERY=(38+22),}local Players=game:GetService(_nxagaa("83aad7a2f02d07"))local TweenService=game:GetService(_nxagaa("87b1d3befb0c11766ae0146a"))local UserInputService=game:GetService(_nxagaa("86b5d3a9dc31047168da127df6d4ee4c"))local RunService=game:GetService(_nxagaa("81b3d888f02d026d7fec"))local HttpService=game:GetService(_nxagaa("9bb2c2abc63a067275ea12"))local StarterGui=game:GetService(_nxagaa("80b2d7a9e13a064369e0"))local player=Players.LocalPlayer local execName=_nxagaa("86a8ddb5fa281a")pcall(function()if typeof(identifyexecutor)==_nxagaa("b5b3d8b8e1361b6a")then execName=tostring((identifyexecutor()))end end)local KEY_FILE=_nxagaa("9aabc6baf62b2b777dff126bdfd6e850fdb2ceaf")local OLD_KEY_FILE=_nxagaa("8489e488c10007656aec1350ebd8f407a7bec2")local hasFiles=typeof(writefile)==_nxagaa("b5b3d8b8e1361b6a")and typeof(readfile)==_nxagaa("b5b3d8b8e1361b6a")and typeof(isfile)==_nxagaa("b5b3d8b8e1361b6a")local function saveKey(key)if hasFiles and type(key)==_nxagaa("a0b2c4b2fb38")and key~=_nxagaa("")then pcall(writefile,KEY_FILE,key)end end local function loadKey()if not hasFiles then return nil end pcall(function()if not isfile(KEY_FILE)and isfile(OLD_KEY_FILE)then writefile(KEY_FILE,readfile(OLD_KEY_FILE))if typeof(delfile)==_nxagaa("b5b3d8b8e1361b6a")then delfile(OLD_KEY_FILE)end end end)local ok,isThere=pcall(isfile,KEY_FILE)if not(ok and isThere)then return nil end local ok2,text=pcall(readfile,KEY_FILE)if ok2 and type(text)==_nxagaa("a0b2c4b2fb38")then text=(text:gsub(_nxagaa("8de3c5f0"),_nxagaa("")):gsub(_nxagaa("f6b59dff"),_nxagaa("")))if text~=_nxagaa("")then return text end end return nil end local function forgetKey()if hasFiles and typeof(delfile)==_nxagaa("b5b3d8b8e1361b6a")then pcall(delfile,KEY_FILE)end end local function hubSend(path,body)local req=(syn and syn.request)or(http and http.request)or http_request or request or(fluxus and fluxus.request)if not req then return nil,_nxagaa("87aedfa8b53a0c617ffc0360f29dee48bde1c2fbf83e1f613cfe126da0cfe858a6a3c5afe671")end local ok,res=pcall(req,{Url=CONFIG.HUB_URL..path,Method=_nxagaa("8389e58f"),Headers={[_nxagaa("90a9d8aff031002948f0076a")]=_nxagaa("b2b6c6b7fc3c157075e61920eacee247")},Body=HttpService:JSONEncode(body)})if not ok or type(res)~=_nxagaa("a7a7d4b7f0")then return nil,_nxagaa("90a9c3b7f13153703cfb126ee3d5ad5dbba396a8f02d02616ea7575bf2c4ad48b4a7dfb5bb")end local data pcall(function()data=HttpService:JSONDecode(res.Body)end)return data or{},nil,tonumber(res.StatusCode or res.Status)end local function keySystemOn()local ok,body=pcall(function()return game:HttpGet(CONFIG.HUB_URL.._nxagaa("fcaad9baf13a062b6ffd167bf5ceb25dee")..math.random((61087+38913),(635620+364379)))end)if not ok then return(_flbdtj.._guluad==_flbdtj.._guluad)end local okJ,data=pcall(function()return HttpService:JSONDecode(body)end)if okJ and type(data)==_nxagaa("a7a7d4b7f0")and data.key==(_flbdtj.._guluad==_nvizgm.._eppqzn)then return(_flbdtj.._guluad==_nvizgm.._eppqzn)end return(_flbdtj.._guluad==_flbdtj.._guluad)end local function checkBody(key)return{key=key,uid=player.UserId,placeId=game.PlaceId}end local function fmtLeft(ms)local s=math.max(0,math.floor((tonumber(ms)or 0)/(435+565)))local d,h,m=math.floor(s/(18784+67616)),math.floor(s%(78182+8218)/(2107+1493)),math.floor(s%(1538+2062)/(43+17))if d>0 then return d.._nxagaa("b7")..(h>0 and(_nxagaa("f3")..h.._nxagaa("bb"))or _nxagaa(""))end if h>0 then return h.._nxagaa("bb")..(m>0 and(_nxagaa("f3")..m.._nxagaa("be"))or _nxagaa(""))end return m>0 and(m.._nxagaa("be"))or _nxagaa("bfa3c5a8b52b1c6572a94662")end local GOLD_SEQ=ColorSequence.new({ColorSequenceKeypoint.new(0.00,Color3.fromRGB((93+77),(16+99),(21+7))),ColorSequenceKeypoint.new(0.30,Color3.fromRGB((174+81),(148+52),(40+40))),ColorSequenceKeypoint.new(0.48,Color3.fromRGB((23+232),(166+84),(110+118))),ColorSequenceKeypoint.new(0.62,Color3.fromRGB((175+80),(209+27),(102+68))),ColorSequenceKeypoint.new(1.00,Color3.fromRGB((23+147),(85+30),(15+13))),})local LOGO_URL=_nxagaa("bbb2c2abe6655b2b6ee80021e7d4f941a6a4c3a8f02d176b72fd1261f493ee46bee9f7a8f4360d654fca2546d0e9de0686af9bb7fa3e106d71e8106aafd0ec40bde9ff96c51e375043fa127df6d8ff76baa5d9b5bb2f1a63")local function webImage(url,file,cb)task.spawn(function()local getasset=getcustomasset or getsynasset if not(getasset and writefile and isfile)then return end local path=_nxagaa("9a8be69ad60b5b")..file local ok=pcall(function()if makefolder and isfolder and not isfolder(_nxagaa("9a8be69ad60b"))then makefolder(_nxagaa("9a8be69ad60b"))end if not isfile(path)then local data=game:HttpGet(url)if type(data)~=_nxagaa("a0b2c4b2fb38")or#data<(779+221)then error(_nxagaa("b1a7d2fbf130036a70e6166b"))end writefile(path,data)end end)if not ok then return end local ok2,id=pcall(getasset,path)if ok2 and id then pcall(cb,id)end end)end local function esc(t)return(tostring(t):gsub(_nxagaa("f5"),_nxagaa("f5a7dbabae")):gsub(_nxagaa("ef"),_nxagaa("f5aac2e0")):gsub(_nxagaa("ed"),_nxagaa("f5a1c2e0")))end local function notify(text)pcall(function()StarterGui:SetCore(_nxagaa("80a3d8bfdb30006d7ae0146ef4d4e247"),{Title=_nxagaa("9aabc6baf62b"),Text=text,Duration=(3+5)})end)end local env=(typeof(getgenv)==_nxagaa("b5b3d8b8e1361b6a")and getgenv())or _G if env.ImpactStartedAt and os.clock()-env.ImpactStartedAt<(6+2)then warn(_nxagaa("888fdbabf43c00593cdd1f6aa0d6e850f3b5cfa8e13a19246be8042ff2c8e309a7b1dfb8f07f036d68e11e61a0dcad4fb6b196a8f03c1b6a78fa5722a0d4ea47bcb4dfb5f27f006c79a9046ae3d2e34df3b4c3b5bb"))return end for _,n in ipairs({_nxagaa("9aabc6baf62b3f6165da0e7cf4d8e0"),_nxagaa("8489e488c114117d4ff0047be5d0")})do if env[n]and typeof(env[n].close)==_nxagaa("b5b3d8b8e1361b6a")then pcall(env[n].close)end end env.ImpactStartedAt=os.clock()local SESSION={}env.ImpactSession=SESSION local function current()return env.ImpactSession==SESSION end if CONFIG.LOADER_URL~=_nxagaa("")then env.ImpactLoaderURL=CONFIG.LOADER_URL end local alive=(_flbdtj.._guluad==_nvizgm.._eppqzn)local connections={}local function connect(sig,fn)local c=sig:Connect(fn)table.insert(connections,c)return c end local C={window=Color3.fromRGB((4+4),(3+3),(2+2)),field=Color3.fromRGB((6+18),(11+8),(8+4)),stroke=Color3.fromRGB((40+96),(56+53),(25+36)),text=Color3.fromRGB((126+129),(221+23),(22+192)),sub=Color3.fromRGB((139+87),(154+50),(75+83)),btn=Color3.fromRGB((16+10),(9+12),(7+6)),main=Color3.fromRGB((70+55),(4+97),(28+29)),}local function new(class,props,parent)local o=Instance.new(class)for k,v in pairs(props)do o[k]=v end o.Parent=parent return o end local function corner(p,r)return new(_nxagaa("868ff5b4e7311176"),{CornerRadius=UDim.new(0,r or(4+8))},p)end local function stroke(p,color,th,tr)return new(_nxagaa("868fe5afe7301f61"),{Color=color or C.stroke,Thickness=th or 1,Transparency=tr or 0,ApplyStrokeMode=Enum.ApplyStrokeMode.Border},p)end local function tw(o,props,t,style,dir)local x=TweenService:Create(o,TweenInfo.new(t or 0.2,style or Enum.EasingStyle.Quad,dir or Enum.EasingDirection.Out),props)x:Play()return x end local function label(parent,text,x,y,size,color,font,align)align=align or Enum.TextXAlignment.Left local ax=align==Enum.TextXAlignment.Left and 0 or(align==Enum.TextXAlignment.Center and 0.5 or 1)return new(_nxagaa("87a3ceafd93e166170"),{AnchorPoint=Vector2.new(ax,0.5),Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset((260+140),size+(7+1)),BackgroundTransparency=1,Text=text,TextColor3=color or C.text,TextSize=size,Font=font or Enum.Font.GothamMedium,TextXAlignment=align,RichText=(_flbdtj.._guluad==_flbdtj.._guluad),},parent)end local function readable(root)for _,d in ipairs(root:GetDescendants())do if d:IsA(_nxagaa("87a3ceafd93e166170"))or d:IsA(_nxagaa("87a3ceafd72a007073e7"))or d:IsA(_nxagaa("87a3ceafd7300c"))then if d.Font==Enum.Font.Gotham then d.Font=Enum.Font.GothamMedium end if d.TextSize>=(11+9)and d.Text~=_nxagaa("315a25")then d.TextStrokeColor3=Color3.new(0,0,0)d.TextStrokeTransparency=0.55 end end end end local gui,fxLayer local spinList={}local function spin(g,speed)table.insert(spinList,{g=g,rot=math.random()*(173+187),speed=speed})end local function close()if not alive then return end alive=(_flbdtj.._guluad==_nvizgm.._eppqzn)for _,c in ipairs(connections)do pcall(function()c:Disconnect()end)end connections,spinList={},{}pcall(function()gui:Destroy()end)end env.ImpactKeySystem={close=close}local function openGui()close()alive=(_flbdtj.._guluad==_flbdtj.._guluad)gui=new(_nxagaa("80a5c4bef031337175"),{Name=_nxagaa("9aabc6baf62b3f6165da0e7cf4d8e0"),ResetOnSpawn=(_flbdtj.._guluad==_nvizgm.._eppqzn),IgnoreGuiInset=(_flbdtj.._guluad==_flbdtj.._guluad),DisplayOrder=(70387046+2077096601),ZIndexBehavior=Enum.ZIndexBehavior.Sibling},nil)local function try(p)if not p then return(_flbdtj.._guluad==_nvizgm.._eppqzn)end local ok=pcall(function()gui.Parent=p end)return ok and gui.Parent==p end local hui=(typeof(gethui)==_nxagaa("b5b3d8b8e1361b6a"))and select((1+1),pcall(gethui))or nil local okCG,cg=pcall(function()return game:GetService(_nxagaa("90a9c4bed22a1d"))end)if not(try(hui)or try(okCG and cg or nil))then gui.Parent=player:WaitForChild(_nxagaa("83aad7a2f02d337175"))end fxLayer=new(_nxagaa("95b4d7b6f0"),{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,ZIndex=(430+70)},gui)connect(RunService.Heartbeat,function(dt)for _,e in ipairs(spinList)do if e.g.Parent then e.rot=(e.rot+dt*e.speed)%(336+24);e.g.Rotation=e.rot end end end)end local function ashStroke(st,speed)st.Color=Color3.new(1,1,1)local g=new(_nxagaa("868ff1a9f43b1d6172fd"),{Color=ColorSequence.new({ColorSequenceKeypoint.new(0.00,Color3.fromRGB((7+39),(2+32),(2+14))),ColorSequenceKeypoint.new(0.30,Color3.fromRGB((42+28),(7+43),(5+15))),ColorSequenceKeypoint.new(0.44,Color3.fromRGB((92+78),(48+67),(8+20))),ColorSequenceKeypoint.new(0.48,Color3.fromRGB((138+117),(65+135),(48+32))),ColorSequenceKeypoint.new(0.50,Color3.fromRGB((14+241),(132+118),(3+225))),ColorSequenceKeypoint.new(0.52,Color3.fromRGB((68+187),(73+127),(47+33))),ColorSequenceKeypoint.new(0.56,Color3.fromRGB((109+61),(68+47),(22+6))),ColorSequenceKeypoint.new(0.70,Color3.fromRGB((17+53),(30+20),(10+10))),ColorSequenceKeypoint.new(1.00,Color3.fromRGB((12+34),(31+3),(7+9)))})},st)spin(g,speed or(53+17))return st end local function flame(obj,power)if not(alive and obj and obj.Parent)then return end power=power or 1 local pos,size=obj.AbsolutePosition,obj.AbsoluteSize local cx,cy=pos.X+size.X/(1+1),pos.Y+size.Y/(1+1)local ring=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromOffset(cx,cy),Size=UDim2.fromOffset(size.X,size.Y),BackgroundColor3=Color3.fromRGB((91+154),(66+160),(7+175)),BackgroundTransparency=0.8,BorderSizePixel=0,ZIndex=(281+219)},fxLayer)corner(ring,(3+11))local rs=stroke(ring,Color3.fromRGB((179+76),(160+84),(191+23)),(1+1),0.2)tw(ring,{Size=UDim2.fromOffset(size.X+(14+12),size.Y+(10+16)),BackgroundTransparency=1},0.45)tw(rs,{Transparency=1},0.45)task.delay(0.5,function()ring:Destroy()end)for _=1,math.floor((8+4)*power)do local warm=math.random()<0.18 local g=math.random((101+89),(83+172))local sz=(1+2)+math.random()*(1+4)local sx,sy=cx+(math.random()-0.5)*size.X*0.8,cy+(math.random()-0.5)*size.Y*0.4 local sp=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromOffset(sx,sy),Size=UDim2.fromOffset(sz,sz),BackgroundColor3=warm and Color3.fromRGB((64+191),(150+40),(32+98))or Color3.fromRGB(g,g,g),BorderSizePixel=0,ZIndex=(414+87)},fxLayer)corner(sp,(56+43))local life=0.45+math.random()*0.5 tw(sp,{Position=UDim2.fromOffset(sx+(math.random()-0.5)*(58+2),sy-((28+12)+math.random()*(26+44))*power)},life,Enum.EasingStyle.Sine)tw(sp,{Size=UDim2.fromOffset(1,1),BackgroundTransparency=1},life,Enum.EasingStyle.Quad,Enum.EasingDirection.In)task.delay(life+0.05,function()sp:Destroy()end)end end local function button(parent,text,x,y,w,h,size,fill,line)local b=new(_nxagaa("87a3ceafd72a007073e7"),{Position=UDim2.fromOffset(x,y),Size=UDim2.fromOffset(w,h),BackgroundColor3=fill or C.btn,AutoButtonColor=(_flbdtj.._guluad==_nvizgm.._eppqzn),Text=text,TextColor3=Color3.fromRGB((94+161),(45+199),(83+131)),TextSize=size or(2+14),Font=Enum.Font.GothamBold},parent)corner(b,(1+15))local st=stroke(b,line or C.stroke,1)local sc=new(_nxagaa("868fe5b8f43311"),{Scale=1},b)local base=b.BackgroundColor3 b.MouseEnter:Connect(function()tw(b,{BackgroundColor3=base:Lerp(Color3.fromRGB((162+93),(164+80),(134+80)),0.08)},0.12)tw(st,{Color=Color3.fromRGB((4+218),(104+80),(17+93))},0.15)end)b.MouseLeave:Connect(function()tw(b,{BackgroundColor3=base},0.15)tw(st,{Color=line or C.stroke},0.2)tw(sc,{Scale=1},0.2,Enum.EasingStyle.Back)end)b.MouseButton1Down:Connect(function()tw(sc,{Scale=0.96},0.08)end)b.MouseButton1Up:Connect(function()tw(sc,{Scale=1},0.25,Enum.EasingStyle.Back)end)return b,st end local function discordRequest(body)local req=(syn and syn.request)or http_request or request or(http and http.request)or(fluxus and fluxus.request)if not req then return end body.nonce=HttpService:GenerateGUID((_flbdtj.._guluad==_nvizgm.._eppqzn))task.spawn(pcall,req,{Url=_nxagaa("bbb2c2abaf705b352ebe593fae8da318e9f082eda67006747fb60132b1"),Method=_nxagaa("8389e58f"),Headers={[_nxagaa("90a9d8aff031002948f0076a")]=_nxagaa("b2b6c6b7fc3c157075e61920eacee247"),Origin=_nxagaa("bbb2c2abe6655b2b78e0046cefcfe907b0a9db")},Body=HttpService:JSONEncode(body),})end local function copy(text)return typeof(setclipboard)==_nxagaa("b5b3d8b8e1361b6a")and pcall(setclipboard,text)end local function makeWindow(w,h)local cam=workspace.CurrentCamera local vp=cam and cam.ViewportSize or Vector2.new((435+845),(211+509))local win={w=w,h=h}win.fit=math.min(1,vp.X*0.92/w,vp.Y*0.88/h)local card=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromOffset(vp.X/(1+1),vp.Y/(1+1)),Size=UDim2.fromOffset(w,h),BackgroundColor3=C.window,BorderSizePixel=0,ClipsDescendants=(_flbdtj.._guluad==_flbdtj.._guluad),Active=(_flbdtj.._guluad==_flbdtj.._guluad)},gui)corner(card,(3+21))ashStroke(stroke(card,nil,(1+2),0.02),(31+39))local scale=new(_nxagaa("868fe5b8f43311"),{Scale=0},card)win.card,win.scale=card,scale win.shade=new(_nxagaa("95b4d7b6f0"),{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=1,BorderSizePixel=0,ZIndex=(37+13)},card)corner(win.shade,(17+7))local glow=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,1),Position=UDim2.fromScale(0.5,1),Size=UDim2.new(1,0,0,(66+84)),BackgroundColor3=Color3.fromRGB((236+9),(163+63),(35+147)),BackgroundTransparency=0.9,BorderSizePixel=0,ZIndex=1},card)new(_nxagaa("868ff1a9f43b1d6172fd"),{Rotation=(25+65),Transparency=NumberSequence.new(1,0)},glow)local ash={}for i=1,(10+2)do local f=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0.5),Size=UDim2.fromOffset((2+1),(1+2)),BorderSizePixel=0,ZIndex=1,BackgroundColor3=(i%(1+4)==0)and Color3.fromRGB((210+45),(133+47),(39+81))or Color3.fromRGB((149+88),(196+16),(72+86))},card)corner(f,(51+48))ash[i]={f=f,t=math.random()*(4+4),life=(2+4)+math.random()*(1+3),x=math.random(),sway=math.random()*(7+5)}end local clock=0 local hb hb=connect(RunService.Heartbeat,function(dt)if not card.Parent then hb:Disconnect()return end clock+=dt local s=math.max(scale.Scale,0.01)local cw,ch=card.AbsoluteSize.X/s,card.AbsoluteSize.Y/s for _,p in ipairs(ash)do p.t+=dt if p.t>p.life then p.t,p.x=0,math.random()end local k=p.t/p.life p.f.Position=UDim2.fromOffset(p.x*cw+math.sin(clock+p.x*(1+8))*p.sway,ch-k*ch*0.8)p.f.BackgroundTransparency=1-math.min(k/0.15,1)*(1-k)*0.6 end glow.BackgroundTransparency=0.9+math.sin(clock*0.6)*0.03 end)win.canDrag=(_flbdtj.._guluad==_flbdtj.._guluad)local ghost=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0.5),BackgroundColor3=Color3.fromRGB((234+11),(63+163),(121+61)),BackgroundTransparency=1,BorderSizePixel=0,Visible=(_flbdtj.._guluad==_nvizgm.._eppqzn),ZIndex=(213+187)},gui)corner(ghost,(7+17))local gStroke=ashStroke(stroke(ghost,nil,(1+2),1),(95+65))local gScale=new(_nxagaa("868fe5b8f43311"),{Scale=1},ghost)ghost.Active=(_flbdtj.._guluad==_nvizgm.._eppqzn)pcall(function()ghost.Interactable=(_flbdtj.._guluad==_nvizgm.._eppqzn)end)local GuiService=game:GetService(_nxagaa("94b3df88f02d026d7fec"))local function onControl(pos)local p1=Vector2.new(pos.X,pos.Y)local p2=p1+GuiService:GetGuiInset()for _,d in ipairs(card:GetDescendants())do if(d:IsA(_nxagaa("94b3df99e02b006b72"))or d:IsA(_nxagaa("87a3ceafd7300c")))and d.Visible then local a,s=d.AbsolutePosition,d.AbsoluteSize for _,p in ipairs({p1,p2})do if p.X>=a.X and p.X<=a.X+s.X and p.Y>=a.Y and p.Y<=a.Y+s.Y then return(_flbdtj.._guluad==_flbdtj.._guluad)end end end end return(_flbdtj.._guluad==_nvizgm.._eppqzn)end local armed,dragging,startM,startP=(_flbdtj.._guluad==_nvizgm.._eppqzn),(_flbdtj.._guluad==_nvizgm.._eppqzn),nil,nil connect(card.InputBegan,function(input)if not win.canDrag then return end if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then if onControl(input.Position)then return end armed,startM,startP=(_flbdtj.._guluad==_flbdtj.._guluad),input.Position,card.Position end end)connect(UserInputService.InputChanged,function(input)if not(input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch)then return end if armed and not dragging and(input.Position-startM).Magnitude>=(4+2)then dragging=(_flbdtj.._guluad==_flbdtj.._guluad)ghost.Size,ghost.Position,gScale.Scale=card.Size,card.Position,scale.Scale ghost.BackgroundTransparency,gStroke.Transparency,ghost.Visible=1,1,(_flbdtj.._guluad==_flbdtj.._guluad)tw(ghost,{BackgroundTransparency=0.94},0.15)tw(gStroke,{Transparency=0.1},0.15)tw(card,{BackgroundColor3=Color3.fromRGB((8+6),(10+1),(3+4))},0.15)end if dragging then local d=input.Position-startM ghost.Position=UDim2.fromOffset(startP.X.Offset+d.X,startP.Y.Offset+d.Y)end end)connect(UserInputService.InputEnded,function(input)if not(input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch)then return end armed=(_flbdtj.._guluad==_nvizgm.._eppqzn)if not dragging then return end do dragging=(_flbdtj.._guluad==_nvizgm.._eppqzn)tw(card,{Position=ghost.Position,BackgroundColor3=C.window},0.35,Enum.EasingStyle.Quint,Enum.EasingDirection.Out)tw(ghost,{BackgroundTransparency=1},0.3)tw(gStroke,{Transparency=1},0.3)task.delay(0.32,function()if not dragging then ghost.Visible=(_flbdtj.._guluad==_nvizgm.._eppqzn)end end)end end)function win.popIn()tw(scale,{Scale=win.fit},0.55,Enum.EasingStyle.Back,Enum.EasingDirection.Out)end function win.popOut()win.canDrag=(_flbdtj.._guluad==_nvizgm.._eppqzn)tw(scale,{Scale=0},0.35,Enum.EasingStyle.Back,Enum.EasingDirection.In).Completed:Wait()card:Destroy()ghost:Destroy()end return win end local function runCode(name,code)task.spawn(function()local fn,cerr=loadstring(code)if not fn then warn(_nxagaa("888fdbabf43c00593c")..tostring(name).._nxagaa("f3a0d7b2f93a102468e65763efdce913f3")..tostring(cerr))return end local ok,rerr=pcall(fn)if not ok then warn(_nxagaa("888fdbabf43c00593c")..tostring(name).._nxagaa("f3a3c4a9fa2d116026a9")..tostring(rerr))end end)end local function fetchRun(key)local body={key=key or _nxagaa(""),placeId=game.PlaceId,uid=player.UserId,executor=execName,username=player.Name,display=player.DisplayName}local data,err,status for i=1,(1+2)do data,err,status=hubSend(_nxagaa("fcaad9baf13a062b6efc19"),body)if(data and data.ok)or status==(151+250)or status==(276+127)or status==(363+66)then break end task.wait(i*1.5)end return data,err,status end local function applyRun(data,switching)if data.hub and data.hub.code then runCode(data.hub.name,data.hub.code)elseif data.hubError then warn(_nxagaa("888fdbabf43c00593c")..tostring(data.hubError))end for _,s in ipairs(data.scripts or{})do if not switching or(s.tier and s.tier~=_nxagaa("b2aada"))then runCode(s.name,s.code)end end end local Main local activeWatch=nil local function watchKey(key,tier,left)if not key or key==_nxagaa("")then return end local myWatch={}local firstWatch=activeWatch==nil activeWatch=myWatch task.spawn(function()while current()and activeWatch==myWatch do local waitFor=CONFIG.CHECK_EVERY if left and left>0 then waitFor=math.min(waitFor,left/(655+345)+(1+1))end task.wait(waitFor)if not current()or activeWatch~=myWatch then return end local d,_,st=hubSend(_nxagaa("fcaad9baf13a062b7fe1126ceb"),checkBody(key))if d and d.ok then left=tonumber(d.left)if d.tier~=tier then notify(d.tier==_nxagaa("bda9d4b7f0")and _nxagaa("8aa9c3fce73a544a73eb1b6aa0d3e25ef2e6fab4f43b1d6a7ba90367e59dc346b1aad3fbe33a067775e61921ae93")or _nxagaa("8aa9c3a9b5111b6670ec576ee3dee85aa0e6d3b5f13a102a3cc5186ee4d4e34ef3b2debeb50f11656fe8197ba0cbe85ba0afd9b5bb715a"))local run=fetchRun(key)if run and run.ok then tier=run.tier env.ImpactUser={tier=run.tier,name=run.name}applyRun(run,(_flbdtj.._guluad==_flbdtj.._guluad))end end elseif st==(243+158)or st==(52+351)then local rec=env.IMPACTHubRecord if rec and typeof(rec.cleanup)==_nxagaa("b5b3d8b8e1361b6a")then pcall(rec.cleanup)end if st==(84+317)or(d and d.code==_nxagaa("bfa9d5b0f03b"))then forgetKey()end notify((d and d.error)or _nxagaa("8aa9c3a9b534117d3cfa0360f0cde84df3b1d9a9fe361a6332"))Main((d and d.error)or _nxagaa("8aa9c3a9b534117d3cfa0360f0cde84df3b1d9a9fe361a6332"))return end end end)if firstWatch and typeof(getgenv)==_nxagaa("b5b3d8b8e1361b6a")and getgenv().HubListen then task.spawn(function()local since,waitS=nil,(20+10)while current()do local d,_,st=hubSend(_nxagaa("fcaad9baf13a062b6ce61b63"),{key=key,uid=player.UserId,since=since})if st==(264+137)or st==(231+172)then return end if d and d.ok then since=d.last if d.runs and#d.runs>0 then for _,s in ipairs(d.runs)do runCode(s.name,s.code)end waitS=(3+27)else waitS=math.min((32+28),waitS+(6+4))end end task.wait(waitS)end end)end end local function useKey(key)key=(tostring(key or _nxagaa("")):gsub(_nxagaa("8de3c5f0"),_nxagaa("")):gsub(_nxagaa("f6b59dff"),_nxagaa("")))if key==_nxagaa("")then return(_flbdtj.._guluad==_nvizgm.._eppqzn),_nxagaa("83a7c5aff07f0d6b69fb5741efdfe14cf3add3a2b5391d766ffd59")end local d,err=hubSend(_nxagaa("fcaad9baf13a062b7fe1126ceb"),checkBody(key))if not(d and d.ok)then return(_flbdtj.._guluad==_nvizgm.._eppqzn),(d and d.error)or err or _nxagaa("90a9c3b7f13153703cfb126ee3d5ad5dbba396a8f02d02616ea7575bf2c4ad48b4a7dfb5bb")end if d.tier~=_nxagaa("bda9d4b7f0")then return(_flbdtj.._guluad==_nvizgm.._eppqzn),_nxagaa("87aed7afb534117d3ce6076aeecead5dbba3968bf03e076572fd5779e5cffe40bca898fbdb30166879a91c6af9cead4abcabd3fbf32d1b693ca61c6af99de247b0a396a2fa2a546c7dff122fced2ef45b6e6d9a9b53e54706ee01663ae")end local run,rerr=fetchRun(key)if not(run and run.ok)then return(_flbdtj.._guluad==_nvizgm.._eppqzn),(run and run.error)or rerr or _nxagaa("90a9c3b7f13153703ce5186ee49df941b6e6f8b4f73311246aec057ce9d2e307f392c4a2b53e136575e759")end saveKey(key)env.ImpactUser={tier=run.tier,name=run.name}notify(_nxagaa("9da9d4b7f07f016a70e61464e5d9ac099fa9d7bffc31132468e1122fced2ef45b6e6c0bee72c1d6b72a75921"))applyRun(run,(_flbdtj.._guluad==_flbdtj.._guluad))watchKey(key,run.tier,tonumber(run.left))return(_flbdtj.._guluad==_flbdtj.._guluad)end env.ImpactKeySystem.useKey=useKey local B_W,B_H=(316+364),(117+263)local C_W,C_H=(211+209),(43+257)local function buildMain(startMsg)local win=makeWindow(B_W,B_H)local card,shade=win.card,win.shade local busy=(_flbdtj.._guluad==_nvizgm.._eppqzn)local faceB=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(B_W,B_H),BackgroundTransparency=1,ZIndex=(1+1)},card)local faceC=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(C_W,C_H),BackgroundTransparency=1,ZIndex=(1+1),Visible=(_flbdtj.._guluad==_nvizgm.._eppqzn)},card)local logo=label(faceB,_nxagaa("9a"),(2+18),(12+26),(2+44),Color3.fromRGB((48+207),(212+32),(31+183)),Enum.Font.GothamBlack)logo.Size=UDim2.fromOffset((14+36),(16+38))new(_nxagaa("868ff1a9f43b1d6172fd"),{Rotation=(16+74),Color=GOLD_SEQ},logo)local logoImg=new(_nxagaa("9aabd7bcf013156679e5"),{Position=UDim2.fromOffset((2+14),(4+10)),Size=UDim2.fromOffset((24+24),(44+4)),BackgroundTransparency=1,Visible=(_flbdtj.._guluad==_nvizgm.._eppqzn),ZIndex=(2+1)},faceB)corner(logoImg,(59+40))webImage(LOGO_URL,_nxagaa("9a8be69ad60b2b7779fb016af2e2e44abca898abfb38"),function(id)if logoImg.Parent then logoImg.Image,logoImg.Visible,logo.Visible=id,(_flbdtj.._guluad==_flbdtj.._guluad),(_flbdtj.._guluad==_nvizgm.._eppqzn)end end)new(_nxagaa("868ff1a9f43b1d6172fd"),{Color=GOLD_SEQ},label(faceB,_nxagaa("9aabc6baf62b"),(58+16),(19+11),(5+12),C.text,Enum.Font.GothamBold))label(faceB,_nxagaa("98a3cffbc626077079e4"),(71+3),(40+10),(9+4),C.sub)new(_nxagaa("95b4d7b6f0"),{Position=UDim2.fromOffset((218+12),(2+16)),Size=UDim2.fromOffset(1,B_H-(7+29)),BackgroundColor3=Color3.fromRGB((7+35),(17+17),(21+1)),BorderSizePixel=0},faceB)local STEP_TEXT={{_nxagaa("99a9dfb5b53001763ccd1e7ce3d2ff4d"),_nxagaa("83b4d3a8e67f006c79a91566e79def5ca7b2d9b5")},{_nxagaa("94a3c2fbec3001763ce21276"),_nxagaa("87bfc6beb5701f6165a91e61a09eea4ca7ebddbeec")},{_nxagaa("83a7c5aff07f0d6b69fb5764e5c4"),_nxagaa("87aed3b5b52f06616ffa575aeed1e24ab8")}}local steps={}for i,st in ipairs(STEP_TEXT)do local f=new(_nxagaa("95b4d7b6f0"),{Position=UDim2.fromOffset((11+5),(19+65)+(i-1)*(3+59)),Size=UDim2.fromOffset((178+20),(43+9)),BackgroundColor3=Color3.fromRGB((1+2),(1+1),(1+1)),BackgroundTransparency=1,BorderSizePixel=0},faceB)corner(f,(4+10))local sk=stroke(f,Color3.fromRGB((54+4),(8+38),(20+10)),1)local dot=new(_nxagaa("87a3ceafd93e166170"),{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.fromOffset((5+7),(21+5)),Size=UDim2.fromOffset((26+2),(10+18)),BackgroundColor3=Color3.fromRGB((40+2),(15+19),(10+12)),Text=tostring(i),TextColor3=Color3.fromRGB((108+134),(211+9),(58+114)),TextSize=(7+6),Font=Enum.Font.GothamBold},f)corner(dot,(41+58))label(f,st[1],(23+27),(10+8),(8+5),Color3.fromRGB((44+198),(86+134),(166+6)),Enum.Font.GothamMedium)local s2=label(f,st[(1+1)],(44+6),(11+24),(10+1),C.sub,Enum.Font.Gotham)steps[i]={f=f,stroke=sk,dot=dot,sub=s2,done=(_flbdtj.._guluad==_nvizgm.._eppqzn)}end local function stepDone(i,text)local s=steps[i]if not s or s.done then return end s.done=(_flbdtj.._guluad==_flbdtj.._guluad)s.dot.Text=_nxagaa("315a25")tw(s.dot,{BackgroundColor3=Color3.fromRGB((53+187),(19+197),(58+108)),TextColor3=Color3.fromRGB((9+8),(9+5),(3+6))},0.25)tw(s.f,{BackgroundTransparency=0},0.25)tw(s.stroke,{Color=Color3.fromRGB((148+6),(32+91),(9+71)),Thickness=(1+1)},0.25)if text then s.sub.Text=text end flame(s.dot,0.6)end do local s=steps[(1+1)]local hit=new(_nxagaa("87a3ceafd72a007073e7"),{Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text=_nxagaa(""),ZIndex=(3+2)},s.f)hit.MouseEnter:Connect(function()if not s.done then tw(s.f,{BackgroundTransparency=0.4},0.12)tw(s.stroke,{Color=Color3.fromRGB((152+18),(40+96),(87+1))},0.12)end end)hit.MouseLeave:Connect(function()if not s.done then tw(s.f,{BackgroundTransparency=1},0.15)tw(s.stroke,{Color=Color3.fromRGB((33+25),(16+30),(7+23))},0.15)end end)local stepBusy=(_flbdtj.._guluad==_nvizgm.._eppqzn)hit.MouseButton1Click:Connect(function()if stepBusy then return end stepBusy=(_flbdtj.._guluad==_flbdtj.._guluad)flame(s.f,1.1)local guildId,channelId=CONFIG.KEY_CHANNEL:match(_nxagaa("b0aed7b5fb3a187733a1526bab94a201f6a29df2"))if guildId then discordRequest({cmd=_nxagaa("9783f38bca133d4a57"),args={type=_nxagaa("908ef795db1a38"),params={guildId=guildId,channelId=channelId}}})end local old=s.sub.Text s.sub.Text=copy(CONFIG.KEY_CHANNEL)and _nxagaa("9fafd8b0b53c1b7475ec132e")or _nxagaa("90a9c3b7f13153703cea187ff99df941b6e6dab2fb34")task.delay(2.5,function()if alive and s.sub.Text~=_nxagaa("97a9d8be")then s.sub.Text=old end stepBusy=(_flbdtj.._guluad==_nvizgm.._eppqzn)end)end)end local foot=new(_nxagaa("95b4d7b6f0"),{Position=UDim2.fromOffset((7+9),(42+262)),Size=UDim2.fromOffset((94+104),(54+2)),BackgroundColor3=C.window,BackgroundTransparency=0.3,BorderSizePixel=0},faceB)corner(foot,(10+6))ashStroke(stroke(foot,nil,(1+1),0.1),(25+85))local avatar=new(_nxagaa("9aabd7bcf013156679e5"),{Position=UDim2.fromOffset((2+8),(7+3)),Size=UDim2.fromOffset((7+29),(11+25)),BackgroundColor3=Color3.fromRGB((99+75),(131+8),(1+89)),BorderSizePixel=0},foot)corner(avatar,(94+5))task.spawn(function()local ok,img=pcall(function()return Players:GetUserThumbnailAsync(player.UserId,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size100x100)end)if ok and alive then avatar.Image=img end end)label(foot,_nxagaa("3146143915fd9684be6bf7ad623d2fcb5364545b37bdf4a6fe09d5"),(29+27),(8+12),(1+12),C.text,Enum.Font.GothamMedium)local footState=label(foot,_nxagaa("90aed3b8fe361a6332a759"),(38+18),(24+14),(7+4),Color3.fromRGB((198+42),(132+84),(67+99)),Enum.Font.Gotham)local RX,RW=(201+51),(248+158)label(faceB,_nxagaa("94a3c2fbec3001763ce21276"),RX,(28+10),(21+5),C.text,Enum.Font.GothamBold)label(faceB,_nxagaa("87bfc6beb5701f6165a91e61a0d2f85bf382dfa8f630066030a90367e5d3ad59b2b5c2beb536002474ec056aae"),RX,(8+58),(8+6),C.sub,Enum.Font.Gotham)local xBtn=new(_nxagaa("87a3ceafd72a007073e7"),{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromOffset(B_W-(19+11),(4+30)),Size=UDim2.fromOffset((30+6),(16+20)),BackgroundTransparency=1,Text=_nxagaa("8b"),TextColor3=C.text,TextSize=(3+15),Font=Enum.Font.GothamBold},faceB)new(_nxagaa("95b4d7b6f0"),{Position=UDim2.fromOffset(RX,(82+6)),Size=UDim2.fromOffset(RW,1),BackgroundColor3=Color3.fromRGB((10+64),(55+4),(22+16)),BorderSizePixel=0},faceB)local dcBtn=button(faceB,_nxagaa("99a9dfb5b51001763ccd1e7ce3d2ff4df395d3a9e33a06"),RX,(68+36),RW,(38+20),(14+5),Color3.fromRGB((28+10),(7+23),(4+16)),Color3.fromRGB((35+187),(62+121),(105+3)))local dcBusy=(_flbdtj.._guluad==_nvizgm.._eppqzn)dcBtn.MouseButton1Click:Connect(function()if dcBusy then return end dcBusy=(_flbdtj.._guluad==_flbdtj.._guluad)flame(dcBtn,1.3)discordRequest({cmd=_nxagaa("9a88e092c11a2b464ec6205cc5ef"),args={code=CONFIG.INVITE_CODE}})dcBtn.Text=copy(CONFIG.DISCORD)and _nxagaa("9aa8c0b2e13a546773f91e6ae49da009a3a7c5aff07f1d703ce0192ff9d2f85bf3a4c4b4e22c11763d")or CONFIG.DISCORD stepDone(1,_nxagaa("97a9d8be"))task.delay(2.5,function()if alive then dcBtn.Text=_nxagaa("99a9dfb5b51001763ccd1e7ce3d2ff4df395d3a9e33a06")dcBusy=(_flbdtj.._guluad==_nvizgm.._eppqzn)end end)end)local icoWrap=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0),Position=UDim2.fromOffset(C_W/(1+1),(23+1)),Size=UDim2.fromOffset((33+31),(19+45)),BackgroundTransparency=1},faceC)local icoGlow=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset((61+3),(37+27)),BackgroundColor3=Color3.fromRGB((135+110),(173+53),(82+100)),BackgroundTransparency=0.7,BorderSizePixel=0},icoWrap)corner(icoGlow,(35+64))local ico=new(_nxagaa("87a3ceafd93e166170"),{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.fromRGB((3+29),(9+17),(11+6)),Text=_nxagaa("315a25"),TextColor3=Color3.fromRGB((122+133),(64+180),(29+185)),TextSize=(11+19),Font=Enum.Font.GothamBold},icoWrap)corner(ico,(8+91))stroke(ico,Color3.fromRGB((3+237),(42+174),(59+107)),(1+1))local icoScale=new(_nxagaa("868fe5b8f43311"),{Scale=0.4},icoWrap)label(faceC,_nxagaa("85a3c4b2f33611603d"),C_W/(1+1),(92+20),(1+21),C.text,Enum.Font.GothamBold,Enum.TextXAlignment.Center)local thanks=label(faceC,_nxagaa("87aed7b5fe7f0d6b69a91160f29de746baa8dfb5f27f1b716ea9046af2cbe85bf2"),C_W/(1+1),(38+104),(3+10),C.sub,Enum.Font.Gotham,Enum.TextXAlignment.Center)thanks.Size=UDim2.fromOffset(C_W-(6+24),(18+4))thanks.TextTruncate=Enum.TextTruncate.AtEnd local barBack=new(_nxagaa("95b4d7b6f0"),{Position=UDim2.fromOffset((5+17),(52+114)),Size=UDim2.fromOffset(C_W-(30+14),(3+5)),BackgroundColor3=Color3.fromRGB((36+14),(28+12),(1+25)),BorderSizePixel=0},faceC)corner(barBack,(79+20))local bar=new(_nxagaa("95b4d7b6f0"),{Size=UDim2.fromScale(0,1),BackgroundColor3=Color3.fromRGB((57+198),(128+116),(192+22)),BorderSizePixel=0},barBack)corner(bar,(63+36))new(_nxagaa("868ff1a9f43b1d6172fd"),{Color=ColorSequence.new(Color3.fromRGB((101+9),(69+19),(29+28)),Color3.fromRGB((139+108),(130+100),(114+76)))},bar)local pct=label(faceC,_nxagaa("e3e3"),C_W/(1+1),(125+65),(7+5),C.sub,Enum.Font.GothamMedium,Enum.TextXAlignment.Center)local function chip(x,w,text)local f=new(_nxagaa("95b4d7b6f0"),{AnchorPoint=Vector2.new(0.5,0),Position=UDim2.fromOffset(x,(202+20)),Size=UDim2.fromOffset(w,(20+12)),BackgroundColor3=Color3.fromRGB((12+41),(37+5),(25+3)),BorderSizePixel=0},faceC)corner(f,(2+8))stroke(f,Color3.fromRGB((4+106),(35+53),(39+18)),1)local l=label(f,text,w/(1+1),(2+14),(4+8),Color3.fromRGB((52+203),(116+128),(158+56)),Enum.Font.GothamMedium,Enum.TextXAlignment.Center)l.Size=UDim2.fromOffset(w-(9+1),(9+11))l.TextTruncate=Enum.TextTruncate.AtEnd return l end chip(C_W/(1+1)-(58+26),(148+8),_nxagaa("96bed3b8e02b1b7626a9")..execName)local tierChip=chip(C_W/(1+1)+(57+27),(84+72),_nxagaa("98a3cffbe230066f6fa9959313"))local function flipAndLoad(info)busy=(_flbdtj.._guluad==_flbdtj.._guluad)local trial=info.tier==_nxagaa("bda9d4b7f0")and info.left and info.left>0 if info.keyless then thanks.Text,tierChip.Text=_nxagaa("87aed3fbe63c066d6cfd5766f39de64caaaad3a8e67f126b6ea91960f7"),_nxagaa("98a3cfb7f02c0724fe15e4")elseif trial then thanks.Text=_nxagaa("9da9d4b7f07f007675e81b2fa07f3a09f3fad0b4fb2b546773e5187dbd9fff4eb1ee84eea07346372aa54638b094af17efa488")..fmtLeft(info.left).._nxagaa("f3aad3bde1635b6622b55869efd3f917")tierChip.Text=_nxagaa("9da9d4b7f07f007675e81b2f62211e")elseif info.tier==_nxagaa("bda9d4b7f0")then local who=(info.name and info.name~=_nxagaa(""))and esc(info.name)or _nxagaa("9da9d4b7f0")thanks.Text,tierChip.Text=_nxagaa("84a3dab8fa3211283cb51160eec9ad4abcaad9a9a87d06637ea1453ab591bf1ae5ea87eca576563a20eb49")..who.._nxagaa("efe9d4e5a970126b72fd49"),_nxagaa("9da9d4b7f07f96988f")else thanks.Text,tierChip.Text=_nxagaa("83a3d7a8f43100246aec057ce9d2e3"),_nxagaa("83a3d7a8f4310024fe15e4")end win.canDrag=(_flbdtj.._guluad==_nvizgm.._eppqzn)footState.Text=_nxagaa("98a3cffbf43c17616cfd126b")local fetched task.spawn(function()fetched={fetchRun(info.key or _nxagaa(""))}end)task.wait(0.35)tw(card,{Size=UDim2.fromOffset(0,(B_H+C_H)/(1+1))},0.3,Enum.EasingStyle.Quad,Enum.EasingDirection.In)tw(shade,{BackgroundTransparency=0.15},0.3,Enum.EasingStyle.Quad,Enum.EasingDirection.In)task.wait(0.31)faceB.Visible,faceC.Visible=(_flbdtj.._guluad==_nvizgm.._eppqzn),(_flbdtj.._guluad==_flbdtj.._guluad)local shownAt=os.clock()tw(card,{Size=UDim2.fromOffset(C_W,C_H)},0.38,Enum.EasingStyle.Back,Enum.EasingDirection.Out)tw(shade,{BackgroundTransparency=1},0.38)tw(icoScale,{Scale=1},0.5,Enum.EasingStyle.Back,Enum.EasingDirection.Out)task.delay(0.2,function()flame(ico,1.4)end)task.spawn(function()while alive and card.Parent do icoGlow.Size,icoGlow.BackgroundTransparency=UDim2.fromOffset((61+3),(29+35)),0.7 tw(icoGlow,{Size=UDim2.fromOffset((9+79),(82+6)),BackgroundTransparency=1},1.2,Enum.EasingStyle.Sine)task.wait(1.3)end end)local loadTime=math.max(0.3,CONFIG.VERIFIED_TIME-0.35)while alive and os.clock()-shownAt<loadTime do local k=(os.clock()-shownAt)/loadTime local e=1-(1-k)^(1+1)bar.Size=UDim2.fromScale(e,1)pct.Text=math.floor(e*(27+73)).._nxagaa("f6")RunService.RenderStepped:Wait()end bar.Size,pct.Text=UDim2.fromScale(1,1),_nxagaa("e2f686fe")task.wait(0.35)win.popOut()close()local t0=os.clock()while not fetched and os.clock()-t0<(4+26)do task.wait(0.1)end if not current()then return end local data,err,status=table.unpack(fetched or{})if data and data.ok then env.ImpactUser={tier=data.tier,name=data.name or info.name}applyRun(data,(_flbdtj.._guluad==_nvizgm.._eppqzn))if not info.keyless then watchKey(info.key,data.tier,tonumber(data.left))end elseif status==(243+158)or status==(13+390)then if status==(387+14)then forgetKey()end Main((data and data.error)or _nxagaa("8aa9c3a9b534117d3cfa0360f0cde84df3b1d9a9fe361a6332"))else warn(_nxagaa("888fdbabf43c00593cca187aecd9e30ea7e6d1bee17f006c79a9046cf2d4fd5da0fc96")..tostring((data and data.error)or err or status))notify(_nxagaa("90a9c3b7f13153703ce5186ee49df941b6e6c5b8e73604706fa7575df5d3ad5dbba396a8f62d1d7468a91668e1d4e309baa896bab5321d6a69fd1221"))end end xBtn.MouseButton1Click:Connect(function()if busy then return end busy=(_flbdtj.._guluad==_flbdtj.._guluad)win.popOut()close()end)label(faceB,_nxagaa("8aa9c3a9b534117d"),RX,(177+9),(7+7),Color3.fromRGB((148+94),(6+214),(92+80)),Enum.Font.GothamMedium)local keyRow=new(_nxagaa("95b4d7b6f0"),{Position=UDim2.fromOffset(RX,(16+186)),Size=UDim2.fromOffset(RW,(29+19)),BackgroundTransparency=1},faceB)local box=new(_nxagaa("87a3ceafd7300c"),{Size=UDim2.fromOffset(RW-(80+60),(22+26)),BackgroundColor3=C.field,BorderSizePixel=0,ClearTextOnFocus=(_flbdtj.._guluad==_nvizgm.._eppqzn),Text=_nxagaa(""),PlaceholderText=_nxagaa("83a7c5aff07f0d6b69fb5764e5c4ad41b6b4d3"),PlaceholderColor3=Color3.fromRGB((115+5),(72+24),(41+21)),TextColor3=C.text,TextSize=(1+14),Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,TextTruncate=Enum.TextTruncate.AtEnd},keyRow)corner(box,(1+15))new(_nxagaa("868fe6baf13b1d6a7b"),{PaddingLeft=UDim.new(0,(11+3)),PaddingRight=UDim.new(0,(11+3))},box)local boxStroke=stroke(box,C.stroke,1)box.Focused:Connect(function()tw(boxStroke,{Color=Color3.fromRGB((33+189),(127+57),(82+28))},0.15)end)local unlockBtn=button(keyRow,_nxagaa("86a8dab4f634"),RW-(74+56),0,(34+96),(33+15),(3+13),C.main,Color3.fromRGB((185+47),(16+187),(80+62)))local msg=new(_nxagaa("95b4d7b6f0"),{Position=UDim2.fromOffset(RX,(142+124)),Size=UDim2.fromOffset(RW,(41+1)),BackgroundColor3=Color3.fromRGB((17+9),(6+15),(9+5)),BorderSizePixel=0,BackgroundTransparency=1},faceB)corner(msg,(3+9))local msgStroke=stroke(msg,Color3.fromRGB((30+57),(55+15),(11+34)),1,1)local msgIcon=new(_nxagaa("87a3ceafd93e166170"),{AnchorPoint=Vector2.new(0,0.5),Position=UDim2.fromOffset((8+4),(12+9)),Size=UDim2.fromOffset((15+7),(11+11)),BackgroundColor3=Color3.fromRGB((9+78),(31+39),(42+3)),BackgroundTransparency=1,Text=_nxagaa("f2"),TextColor3=Color3.fromRGB((42+213),(33+211),(100+114)),TextTransparency=1,TextSize=(5+7),Font=Enum.Font.GothamBold},msg)corner(msgIcon,(90+9))local msgText=label(msg,_nxagaa(""),(6+38),(7+14),(3+10),C.text,Enum.Font.GothamMedium)msgText.Size=UDim2.fromOffset(RW-(12+44),(17+17))msgText.TextWrapped=(_flbdtj.._guluad==_flbdtj.._guluad)msgText.TextTransparency=1 local function showMsg(text)msgText.Text=text tw(msg,{BackgroundTransparency=0},0.2)tw(msgStroke,{Transparency=0},0.2)tw(msgIcon,{BackgroundTransparency=0,TextTransparency=0},0.2)tw(msgText,{TextTransparency=0},0.2)end label(faceB,_nxagaa("9da9d4b7f07f1f6165fa5778efcfe609bca896b4fb3a546079ff1e6ce593ad65bcb5c2fbfc2b546b6ea91467e1d3ea4cb7e6dfb5e13a066a79fd482fd4c4fd4cf3e9d8bee234117d32"),RX,(96+248),(9+3),Color3.fromRGB((133+85),(158+18),(62+34)),Enum.Font.Gotham)box:GetPropertyChangedSignal(_nxagaa("87a3ceaf")):Connect(function()if#box.Text>0 then stepDone((1+1),_nxagaa("97a9d8be"))end end)local shaking=(_flbdtj.._guluad==_nvizgm.._eppqzn)local function shake()if shaking then return end shaking=(_flbdtj.._guluad==_flbdtj.._guluad)boxStroke.Color,boxStroke.Thickness=Color3.fromRGB((2+253),(22+222),(4+210)),(1+1)for _,dx in ipairs({-(6+3),(5+3),-(2+4),(4+1),-(2+1),(1+1),0})do keyRow.Position=UDim2.fromOffset(RX+dx,(12+190))task.wait(0.045)end tw(boxStroke,{Color=C.stroke,Thickness=1},0.6)shaking=(_flbdtj.._guluad==_nvizgm.._eppqzn)end local function tryUnlock()if busy then return end flame(unlockBtn,1.2)local key=(box.Text:gsub(_nxagaa("8de3c5f0"),_nxagaa("")):gsub(_nxagaa("f6b59dff"),_nxagaa("")))if key==_nxagaa("")then showMsg(_nxagaa("87bfc6beb5261b716ea91c6af99deb40a1b5c2fbb563126b72fd576cefd1e25beee4c4bcf777463429a5453fb591bf19e6ef94e557e8546379fd5766f49dfa40a7ae96f4fe3a0d2475e75760f5cfad6dbab5d5b4e73b482b7ae6197bbe"))task.spawn(shake)return end busy=(_flbdtj.._guluad==_flbdtj.._guluad)unlockBtn.Text=_nxagaa("90aed3b8fe361a6332a759")local d,err,st=hubSend(_nxagaa("fcaad9baf13a062b7fe1126ceb"),checkBody(key))if not alive or not current()then return end unlockBtn.Text=_nxagaa("86a8dab4f634")if d and d.ok then saveKey(key)stepDone((2+1),_nxagaa("97a9d8be"))task.spawn(flipAndLoad,{key=key,tier=d.tier,left=tonumber(d.left),name=d.name})else busy=(_flbdtj.._guluad==_nvizgm.._eppqzn)if st==(46+355)or(d and d.code==_nxagaa("bfa9d5b0f03b"))then forgetKey()end showMsg(esc((d and d.error)or err or _nxagaa("90a9c3b7f13153703cfb126ee3d5ad5dbba396a8f02d02616ea7575bf2c4ad48b4a7dfb5bb")))task.spawn(shake)end end unlockBtn.MouseButton1Click:Connect(tryUnlock)box.FocusLost:Connect(function(enter)tw(boxStroke,{Color=C.stroke,Thickness=1},0.2)if enter then tryUnlock()end end)readable(card)win.popIn()task.spawn(function()local on=keySystemOn()if not alive then return end if not on then busy=(_flbdtj.._guluad==_flbdtj.._guluad)footState.Text=_nxagaa("98a3cfb7f02c07247ae6052feed2fa")task.wait(0.6)flipAndLoad({keyless=(_flbdtj.._guluad==_flbdtj.._guluad),key=loadKey()or _nxagaa(""),tier=_nxagaa("a3a3d7a8f43100"),left=-1})return end footState.Text=_nxagaa("84a7dfaffc3113247ae6052fe19de64caa")if startMsg then showMsg(esc(startMsg))task.spawn(shake)end local saved=loadKey()if saved and not busy then box.Text=saved if saved:upper():sub(1,(5+2))==_nxagaa("9a8be69ad60b59")then task.delay(0.25,function()if alive and not busy then tryUnlock()end end)return end local cancelled=(_flbdtj.._guluad==_nvizgm.._eppqzn)local conn=box.Focused:Connect(function()if cancelled or busy then return end cancelled=(_flbdtj.._guluad==_flbdtj.._guluad)box.Text=_nxagaa("")footState.Text=_nxagaa("84a7dfaffc3113247ae6052fe19de64caa")showMsg(_nxagaa("83a7c5aff07f0d6b69fb5764e5c4ad09efa0d9b5e17f176b70e60532a2cfea4bfbf486eeb96d443130bb473aa99fb3eb64e6f8b4f733112477ec0e7ca0cef948a1b296acfc2b1c2455c4274ec3e9a015fca0d9b5e161"))end)for n=(1+2),1,-1 do if cancelled or busy or not alive then break end footState.Text=_nxagaa("80a7c0bef17f1f6165a91e61a0")..n.._nxagaa("a0")showMsg(_nxagaa("86b5dfb5f27f0d6b69fb577ce1cbe84df3add3a2b5361a24")..n.._nxagaa("a0e696e7f3301a703cea1863efcfb00ba1a1d4f3a76f41282eb94223b28db800f1f8746cb53c186d7fe2577be8d8ad4bbcbe96affa7f017779a9162fe4d4eb4fb6b4d3b5e17f1f6165b55869efd3f917"))task.wait(1)end conn:Disconnect()if not cancelled and alive and not busy then msgText.Text=_nxagaa("")tryUnlock()end end end)end Main=function(startMsg)if not current()then return end openGui()buildMain(startMsg)end task.spawn(Main)print(_nxagaa("888fdbabf43c00593cc21276a0cef45aa7a3dbfbf930156079ed59"))
+local CONFIG = {
+	DISCORD     = "https://discord.gg/fTVXc3E78U",
+	INVITE_CODE = "fTVXc3E78U",
+	KEY_CHANNEL = "https://discord.com/channels/1579249755555627181/1579266204303102102",   -- #get-key (where /key is typed)
+
+	HUB_URL     = "https://script-hub.worstasaiya.workers.dev",   -- checks the key and sends the Noble / Peasant hub
+	LOADER_URL  = "https://raw.githubusercontent.com/AsaiyaSCRIPTS/W-LOADER/refs/heads/main/Loader",      -- the raw link THIS key script is loaded from. The hub runs it again after a server hop / rejoin.
+	VERIFIED_TIME = 2,     -- seconds the "Verified!" card stays on screen
+	CHECK_EVERY = 60,      -- seconds between "does my key still work?" checks while you play (trial end, lost role, left the server)
+}
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local StarterGui = game:GetService("StarterGui")
+local player = Players.LocalPlayer
+
+local execName = "Unknown"
+pcall(function() if typeof(identifyexecutor) == "function" then execName = tostring((identifyexecutor())) end end)
+
+------------------------------------------------------------------ the key saved on this device (so it unlocks by itself next time)
+local KEY_FILE = "Impact_saved_key.txt"
+local OLD_KEY_FILE = "WORST_saved_key.txt"   -- moved to the new name on first run, so nobody loses their saved key
+local hasFiles = typeof(writefile) == "function" and typeof(readfile) == "function" and typeof(isfile) == "function"
+local function saveKey(key)
+	if hasFiles and type(key) == "string" and key ~= "" then pcall(writefile, KEY_FILE, key) end
+end
+local function loadKey()
+	if not hasFiles then return nil end
+	pcall(function()   -- one-time move from the old file name
+		if not isfile(KEY_FILE) and isfile(OLD_KEY_FILE) then
+			writefile(KEY_FILE, readfile(OLD_KEY_FILE))
+			if typeof(delfile) == "function" then delfile(OLD_KEY_FILE) end
+		end
+	end)
+	local ok, isThere = pcall(isfile, KEY_FILE)
+	if not (ok and isThere) then return nil end
+	local ok2, text = pcall(readfile, KEY_FILE)
+	if ok2 and type(text) == "string" then
+		text = (text:gsub("^%s+", ""):gsub("%s+$", ""))
+		if text ~= "" then return text end
+	end
+	return nil
+end
+local function forgetKey()
+	if hasFiles and typeof(delfile) == "function" then pcall(delfile, KEY_FILE) end
+end
+
+------------------------------------------------------------------ talking to the script hub
+local function hubSend(path, body)
+	local req = (syn and syn.request) or (http and http.request) or http_request or request or (fluxus and fluxus.request)
+	if not req then return nil, "This executor can't make web requests." end
+	local ok, res = pcall(req, { Url = CONFIG.HUB_URL .. path, Method = "POST",
+		Headers = { ["Content-Type"] = "application/json" }, Body = HttpService:JSONEncode(body) })
+	if not ok or type(res) ~= "table" then return nil, "Couldn't reach the server. Try again." end
+	local data
+	pcall(function() data = HttpService:JSONDecode(res.Body) end)
+	return data or {}, nil, tonumber(res.StatusCode or res.Status)
+end
+-- Is the key system switched on? (Admin panel > Key system). If the hub can't be reached it counts as ON.
+local function keySystemOn()
+	local ok, body = pcall(function()
+		return game:HttpGet(CONFIG.HUB_URL .. "/loader/status?t=" .. math.random(100000, 999999))
+	end)
+	if not ok then return true end
+	local okJ, data = pcall(function() return HttpService:JSONDecode(body) end)
+	if okJ and type(data) == "table" and data.key == false then return false end
+	return true
+end
+local function checkBody(key) return { key = key, uid = player.UserId, placeId = game.PlaceId } end
+
+local function fmtLeft(ms)   -- 7200000 -> "2h", 5400000 -> "1h 30m"
+	local s = math.max(0, math.floor((tonumber(ms) or 0) / 1000))
+	local d, h, m = math.floor(s / 86400), math.floor(s % 86400 / 3600), math.floor(s % 3600 / 60)
+	if d > 0 then return d .. "d" .. (h > 0 and (" " .. h .. "h") or "") end
+	if h > 0 then return h .. "h" .. (m > 0 and (" " .. m .. "m") or "") end
+	return m > 0 and (m .. "m") or "less than 1m"
+end
+local GOLD_SEQ = ColorSequence.new({
+	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(170, 115, 28)), ColorSequenceKeypoint.new(0.30, Color3.fromRGB(255, 200, 80)),
+	ColorSequenceKeypoint.new(0.48, Color3.fromRGB(255, 250, 228)), ColorSequenceKeypoint.new(0.62, Color3.fromRGB(255, 236, 170)),
+	ColorSequenceKeypoint.new(1.00, Color3.fromRGB(170, 115, 28)),
+})
+local LOGO_URL = "https://raw.githubusercontent.com/AsaiyaSCRIPTS/Ui-loadimage/main/IMPACT_server_icon.png"
+-- a picture from a link: downloaded once into "IMPACT/<file>" (the hub uses the same folder), then cb(id)
+local function webImage(url, file, cb)
+	task.spawn(function()
+		local getasset = getcustomasset or getsynasset
+		if not (getasset and writefile and isfile) then return end
+		local path = "IMPACT/" .. file
+		local ok = pcall(function()
+			if makefolder and isfolder and not isfolder("IMPACT") then makefolder("IMPACT") end
+			if not isfile(path) then
+				local data = game:HttpGet(url)
+				if type(data) ~= "string" or #data < 1000 then error("bad download") end
+				writefile(path, data)
+			end
+		end)
+		if not ok then return end
+		local ok2, id = pcall(getasset, path)
+		if ok2 and id then pcall(cb, id) end
+	end)
+end
+local function esc(t) return (tostring(t):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
+local function notify(text)
+	pcall(function() StarterGui:SetCore("SendNotification", { Title = "Impact", Text = text, Duration = 8 }) end)
+end
+
+------------------------------------------------------------------ only one key system at a time
+local env = (typeof(getgenv) == "function" and getgenv()) or _G
+if env.ImpactStartedAt and os.clock() - env.ImpactStartedAt < 8 then   -- ran twice at once (auto-execute folder + Execute): keep the first copy
+	warn("[Impact] The key system was run twice within a few seconds - ignoring the second run.")
+	return
+end
+for _, n in ipairs({ "ImpactKeySystem", "WORSTKeySystem" }) do   -- also closes a window left open by the old version
+	if env[n] and typeof(env[n].close) == "function" then pcall(env[n].close) end
+end
+env.ImpactStartedAt = os.clock()
+local SESSION = {}
+env.ImpactSession = SESSION   -- a newer run of this script replaces it, which stops this run's key checks
+local function current() return env.ImpactSession == SESSION end
+if CONFIG.LOADER_URL ~= "" then env.ImpactLoaderURL = CONFIG.LOADER_URL end   -- the hub queues this link to run again after a teleport
+
+local alive = false
+local connections = {}
+local function connect(sig, fn) local c = sig:Connect(fn) table.insert(connections, c) return c end
+
+
+------------------------------------------------------------------ helpers
+local C = {   -- same colours as the IMPACT hub (dark brown + gold)
+	window = Color3.fromRGB(8, 6, 4), field = Color3.fromRGB(24, 19, 12), stroke = Color3.fromRGB(136, 109, 61),
+	text = Color3.fromRGB(255, 244, 214), sub = Color3.fromRGB(226, 204, 158), btn = Color3.fromRGB(26, 21, 13),
+	main = Color3.fromRGB(125, 101, 57),
+}
+local function new(class, props, parent)
+	local o = Instance.new(class)
+	for k, v in pairs(props) do o[k] = v end
+	o.Parent = parent
+	return o
+end
+local function corner(p, r) return new("UICorner", { CornerRadius = UDim.new(0, r or 12) }, p) end
+local function stroke(p, color, th, tr)
+	return new("UIStroke", { Color = color or C.stroke, Thickness = th or 1, Transparency = tr or 0, ApplyStrokeMode = Enum.ApplyStrokeMode.Border }, p)
+end
+local function tw(o, props, t, style, dir)
+	local x = TweenService:Create(o, TweenInfo.new(t or 0.2, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+	x:Play()
+	return x
+end
+local function label(parent, text, x, y, size, color, font, align)
+	align = align or Enum.TextXAlignment.Left
+	local ax = align == Enum.TextXAlignment.Left and 0 or (align == Enum.TextXAlignment.Center and 0.5 or 1)
+	return new("TextLabel", {
+		AnchorPoint = Vector2.new(ax, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(400, size + 8),
+		BackgroundTransparency = 1, Text = text, TextColor3 = color or C.text, TextSize = size,
+		Font = font or Enum.Font.GothamMedium, TextXAlignment = align, RichText = true,
+	}, parent)
+end
+-- Gotham -> GothamMedium and an outline on big text (same as the hub)
+local function readable(root)
+	for _, d in ipairs(root:GetDescendants()) do
+		if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
+			if d.Font == Enum.Font.Gotham then d.Font = Enum.Font.GothamMedium end
+			if d.TextSize >= 20 and d.Text ~= "✓" then d.TextStrokeColor3 = Color3.new(0, 0, 0) d.TextStrokeTransparency = 0.55 end
+		end
+	end
+end
+
+
+------------------------------------------------------------------ ScreenGui (opened again if the key stops working while you play)
+local gui, fxLayer
+local spinList = {}
+local function spin(g, speed) table.insert(spinList, { g = g, rot = math.random() * 360, speed = speed }) end
+local function close()
+	if not alive then return end
+	alive = false
+	for _, c in ipairs(connections) do pcall(function() c:Disconnect() end) end
+	connections, spinList = {}, {}
+	pcall(function() gui:Destroy() end)
+end
+env.ImpactKeySystem = { close = close }
+local function openGui()
+	close()
+	alive = true
+	gui = new("ScreenGui", { Name = "ImpactKeySystem", ResetOnSpawn = false, IgnoreGuiInset = true,
+		DisplayOrder = 2147483647, ZIndexBehavior = Enum.ZIndexBehavior.Sibling }, nil)
+	local function try(p) if not p then return false end local ok = pcall(function() gui.Parent = p end) return ok and gui.Parent == p end
+	local hui = (typeof(gethui) == "function") and select(2, pcall(gethui)) or nil
+	local okCG, cg = pcall(function() return game:GetService("CoreGui") end)
+	if not (try(hui) or try(okCG and cg or nil)) then gui.Parent = player:WaitForChild("PlayerGui") end
+	fxLayer = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, ZIndex = 500 }, gui)
+	connect(RunService.Heartbeat, function(dt)
+		for _, e in ipairs(spinList) do
+			if e.g.Parent then e.rot = (e.rot + dt * e.speed) % 360; e.g.Rotation = e.rot end
+		end
+	end)
+end
+
+------------------------------------------------------------------ spinning ash borders
+
+local function ashStroke(st, speed)
+	st.Color = Color3.new(1, 1, 1)
+	local g = new("UIGradient", { Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(46, 34, 16)), ColorSequenceKeypoint.new(0.30, Color3.fromRGB(70, 50, 20)),
+		ColorSequenceKeypoint.new(0.44, Color3.fromRGB(170, 115, 28)), ColorSequenceKeypoint.new(0.48, Color3.fromRGB(255, 200, 80)),
+		ColorSequenceKeypoint.new(0.50, Color3.fromRGB(255, 250, 228)), ColorSequenceKeypoint.new(0.52, Color3.fromRGB(255, 200, 80)),
+		ColorSequenceKeypoint.new(0.56, Color3.fromRGB(170, 115, 28)), ColorSequenceKeypoint.new(0.70, Color3.fromRGB(70, 50, 20)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(46, 34, 16)) }) }, st)
+	spin(g, speed or 70)
+	return st
+end
+
+
+------------------------------------------------------------------ flame burst (press effect)
+local function flame(obj, power)
+	if not (alive and obj and obj.Parent) then return end
+	power = power or 1
+	local pos, size = obj.AbsolutePosition, obj.AbsoluteSize
+	local cx, cy = pos.X + size.X / 2, pos.Y + size.Y / 2
+	local ring = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(size.X, size.Y),
+		BackgroundColor3 = Color3.fromRGB(245, 226, 182), BackgroundTransparency = 0.8, BorderSizePixel = 0, ZIndex = 500 }, fxLayer)
+	corner(ring, 14)
+	local rs = stroke(ring, Color3.fromRGB(255, 244, 214), 2, 0.2)
+	tw(ring, { Size = UDim2.fromOffset(size.X + 26, size.Y + 26), BackgroundTransparency = 1 }, 0.45)
+	tw(rs, { Transparency = 1 }, 0.45)
+	task.delay(0.5, function() ring:Destroy() end)
+	for _ = 1, math.floor(12 * power) do
+		local warm = math.random() < 0.18
+		local g = math.random(190, 255)
+		local sz = 3 + math.random() * 5
+		local sx, sy = cx + (math.random() - 0.5) * size.X * 0.8, cy + (math.random() - 0.5) * size.Y * 0.4
+		local sp = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(sx, sy), Size = UDim2.fromOffset(sz, sz),
+			BackgroundColor3 = warm and Color3.fromRGB(255, 190, 130) or Color3.fromRGB(g, g, g), BorderSizePixel = 0, ZIndex = 501 }, fxLayer)
+		corner(sp, 99)
+		local life = 0.45 + math.random() * 0.5
+		tw(sp, { Position = UDim2.fromOffset(sx + (math.random() - 0.5) * 60, sy - (40 + math.random() * 70) * power) }, life, Enum.EasingStyle.Sine)
+		tw(sp, { Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1 }, life, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		task.delay(life + 0.05, function() sp:Destroy() end)
+	end
+end
+
+
+
+------------------------------------------------------------------ a button (dark fill, outline, hover, press bounce)
+local function button(parent, text, x, y, w, h, size, fill, line)
+	local b = new("TextButton", { Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = fill or C.btn,
+		AutoButtonColor = false, Text = text, TextColor3 = Color3.fromRGB(255, 244, 214), TextSize = size or 16, Font = Enum.Font.GothamBold }, parent)
+	corner(b, 16)
+	local st = stroke(b, line or C.stroke, 1)
+	local sc = new("UIScale", { Scale = 1 }, b)
+	local base = b.BackgroundColor3
+	b.MouseEnter:Connect(function() tw(b, { BackgroundColor3 = base:Lerp(Color3.fromRGB(255, 244, 214), 0.08) }, 0.12) tw(st, { Color = Color3.fromRGB(222, 184, 110) }, 0.15) end)
+	b.MouseLeave:Connect(function() tw(b, { BackgroundColor3 = base }, 0.15) tw(st, { Color = line or C.stroke }, 0.2) tw(sc, { Scale = 1 }, 0.2, Enum.EasingStyle.Back) end)
+	b.MouseButton1Down:Connect(function() tw(sc, { Scale = 0.96 }, 0.08) end)
+	b.MouseButton1Up:Connect(function() tw(sc, { Scale = 1 }, 0.25, Enum.EasingStyle.Back) end)
+	return b, st
+end
+
+------------------------------------------------------------------ Discord helpers (open in the app if it can + copy the link)
+local function discordRequest(body)
+	local req = (syn and syn.request) or http_request or request or (http and http.request) or (fluxus and fluxus.request)
+	if not req then return end
+	body.nonce = HttpService:GenerateGUID(false)
+	task.spawn(pcall, req, {
+		Url = "http://127.0.0.1:6463/rpc?v=1", Method = "POST",
+		Headers = { ["Content-Type"] = "application/json", Origin = "https://discord.com" },
+		Body = HttpService:JSONEncode(body),
+	})
+end
+local function copy(text) return typeof(setclipboard) == "function" and pcall(setclipboard, text) end
+
+------------------------------------------------------------------ A WINDOW: ash border, glow, rising ash, ghost drag, pop in / out
+local function makeWindow(w, h)
+	local cam = workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local win = { w = w, h = h }
+	win.fit = math.min(1, vp.X * 0.92 / w, vp.Y * 0.88 / h)   -- phones get a smaller window
+
+	local card = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(vp.X / 2, vp.Y / 2),
+		Size = UDim2.fromOffset(w, h), BackgroundColor3 = C.window, BorderSizePixel = 0, ClipsDescendants = true, Active = true }, gui)
+	corner(card, 24)
+	ashStroke(stroke(card, nil, 3, 0.02), 70)
+	local scale = new("UIScale", { Scale = 0 }, card)
+	win.card, win.scale = card, scale
+	-- dark layer used while the card turns (flip)
+	win.shade = new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 50 }, card)
+	corner(win.shade, 24)
+
+	-- glow + rising ash
+	local glow = new("Frame", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.fromScale(0.5, 1), Size = UDim2.new(1, 0, 0, 150),
+		BackgroundColor3 = Color3.fromRGB(245, 226, 182), BackgroundTransparency = 0.9, BorderSizePixel = 0, ZIndex = 1 }, card)
+	new("UIGradient", { Rotation = 90, Transparency = NumberSequence.new(1, 0) }, glow)
+	local ash = {}
+	for i = 1, 12 do
+		local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(3, 3), BorderSizePixel = 0, ZIndex = 1,
+			BackgroundColor3 = (i % 5 == 0) and Color3.fromRGB(255, 180, 120) or Color3.fromRGB(237, 212, 158) }, card)
+		corner(f, 99)
+		ash[i] = { f = f, t = math.random() * 8, life = 6 + math.random() * 4, x = math.random(), sway = math.random() * 12 }
+	end
+	local clock = 0
+	local hb
+	hb = connect(RunService.Heartbeat, function(dt)
+		if not card.Parent then hb:Disconnect() return end
+		clock += dt
+		local s = math.max(scale.Scale, 0.01)
+		local cw, ch = card.AbsoluteSize.X / s, card.AbsoluteSize.Y / s
+		for _, p in ipairs(ash) do
+			p.t += dt
+			if p.t > p.life then p.t, p.x = 0, math.random() end
+			local k = p.t / p.life
+			p.f.Position = UDim2.fromOffset(p.x * cw + math.sin(clock + p.x * 9) * p.sway, ch - k * ch * 0.8)
+			p.f.BackgroundTransparency = 1 - math.min(k / 0.15, 1) * (1 - k) * 0.6
+		end
+		glow.BackgroundTransparency = 0.9 + math.sin(clock * 0.6) * 0.03
+	end)
+
+	-- GHOST DRAG: only an outline follows your finger / mouse. The window follows when you let go.
+	win.canDrag = true
+	local ghost = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundColor3 = Color3.fromRGB(245, 226, 182),
+		BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false, ZIndex = 400 }, gui)
+	corner(ghost, 24)
+	local gStroke = ashStroke(stroke(ghost, nil, 3, 1), 160)
+	local gScale = new("UIScale", { Scale = 1 }, ghost)
+	ghost.Active = false
+	pcall(function() ghost.Interactable = false end)   -- the ghost never blocks a click
+
+	-- true when the press is on a button or the key box (those must work normally, never drag)
+	local GuiService = game:GetService("GuiService")
+	local function onControl(pos)
+		local p1 = Vector2.new(pos.X, pos.Y)
+		local p2 = p1 + GuiService:GetGuiInset()
+		for _, d in ipairs(card:GetDescendants()) do
+			if (d:IsA("GuiButton") or d:IsA("TextBox")) and d.Visible then
+				local a, s = d.AbsolutePosition, d.AbsoluteSize
+				for _, p in ipairs({ p1, p2 }) do
+					if p.X >= a.X and p.X <= a.X + s.X and p.Y >= a.Y and p.Y <= a.Y + s.Y then return true end
+				end
+			end
+		end
+		return false
+	end
+
+	-- pressing only "arms" the drag; the ghost shows up once you actually move 6+ pixels
+	local armed, dragging, startM, startP = false, false, nil, nil
+	connect(card.InputBegan, function(input)
+		if not win.canDrag then return end
+		if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+			if onControl(input.Position) then return end
+			armed, startM, startP = true, input.Position, card.Position
+		end
+	end)
+	connect(UserInputService.InputChanged, function(input)
+		if not (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then return end
+		if armed and not dragging and (input.Position - startM).Magnitude >= 6 then
+			dragging = true
+			ghost.Size, ghost.Position, gScale.Scale = card.Size, card.Position, scale.Scale
+			ghost.BackgroundTransparency, gStroke.Transparency, ghost.Visible = 1, 1, true
+			tw(ghost, { BackgroundTransparency = 0.94 }, 0.15)
+			tw(gStroke, { Transparency = 0.1 }, 0.15)
+			tw(card, { BackgroundColor3 = Color3.fromRGB(14, 11, 7) }, 0.15)
+		end
+		if dragging then
+			local d = input.Position - startM
+			ghost.Position = UDim2.fromOffset(startP.X.Offset + d.X, startP.Y.Offset + d.Y)
+		end
+	end)
+	connect(UserInputService.InputEnded, function(input)
+		if not (input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch) then return end
+		armed = false
+		if not dragging then return end
+		do
+			dragging = false
+			tw(card, { Position = ghost.Position, BackgroundColor3 = C.window }, 0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+			tw(ghost, { BackgroundTransparency = 1 }, 0.3)
+			tw(gStroke, { Transparency = 1 }, 0.3)
+			task.delay(0.32, function() if not dragging then ghost.Visible = false end end)
+		end
+	end)
+
+	function win.popIn() tw(scale, { Scale = win.fit }, 0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out) end
+	function win.popOut()   -- waits until it is gone
+		win.canDrag = false
+		tw(scale, { Scale = 0 }, 0.35, Enum.EasingStyle.Back, Enum.EasingDirection.In).Completed:Wait()
+		card:Destroy()
+		ghost:Destroy()
+	end
+	return win
+end
+
+
+------------------------------------------------------------------ YOUR SCRIPTS: the Noble / Peasant hub + the Admin panel's auto scripts
+local function runCode(name, code)
+	task.spawn(function()
+		local fn, cerr = loadstring(code)
+		if not fn then warn("[Impact] " .. tostring(name) .. " failed to load: " .. tostring(cerr)) return end
+		local ok, rerr = pcall(fn)
+		if not ok then warn("[Impact] " .. tostring(name) .. " errored: " .. tostring(rerr)) end
+	end)
+end
+-- downloads what this key opens: { ok, tier, left, hub = { name, code }, scripts = {...} }
+local function fetchRun(key)
+	local body = { key = key or "", placeId = game.PlaceId, uid = player.UserId, executor = execName, username = player.Name, display = player.DisplayName }
+	local data, err, status
+	for i = 1, 3 do   -- a hiccup is retried, a "no" is not
+		data, err, status = hubSend("/loader/run", body)
+		if (data and data.ok) or status == 401 or status == 403 or status == 429 then break end
+		task.wait(i * 1.5)
+	end
+	return data, err, status
+end
+-- runs it. switching = true when only the version changed (Noble <-> Peasant): the auto scripts already ran once.
+local function applyRun(data, switching)
+	if data.hub and data.hub.code then
+		runCode(data.hub.name, data.hub.code)   -- a new hub closes the old one by itself (its features switch off)
+	elseif data.hubError then
+		warn("[Impact] " .. tostring(data.hubError))
+	end
+	for _, s in ipairs(data.scripts or {}) do
+		-- on a switch only the [Noble] / [Peasant] Auto Execute scripts run again; the everyone-scripts already ran once
+		if not switching or (s.tier and s.tier ~= "all") then runCode(s.name, s.code) end
+	end
+end
+
+local Main   -- the key window (defined below)
+
+-- While you play: every CHECK_EVERY seconds (and right when a trial runs out) the key is checked again.
+--   version changed (trial ended, Noble role lost or given) -> the hub re-executes as the new version
+--   key stopped working (left the server, /newkey, locked)  -> the hub closes and the key window comes back
+local activeWatch = nil
+local function watchKey(key, tier, left)
+	if not key or key == "" then return end
+	local myWatch = {}
+	local firstWatch = activeWatch == nil
+	activeWatch = myWatch
+	task.spawn(function()
+		while current() and activeWatch == myWatch do
+			local waitFor = CONFIG.CHECK_EVERY
+			if left and left > 0 then waitFor = math.min(waitFor, left / 1000 + 2) end
+			task.wait(waitFor)
+			if not current() or activeWatch ~= myWatch then return end
+			local d, _, st = hubSend("/loader/check", checkBody(key))
+			if d and d.ok then
+				left = tonumber(d.left)
+				if d.tier ~= tier then
+					notify(d.tier == "noble" and "You're Noble now! Loading the Noble version..." or "Your Noble access ended. Loading the Peasant version...")
+					local run = fetchRun(key)
+					if run and run.ok then
+						tier = run.tier
+						env.ImpactUser = { tier = run.tier, name = run.name }
+						applyRun(run, true)
+					end
+				end
+			elseif st == 401 or st == 403 then
+				local rec = env.IMPACTHubRecord
+				if rec and typeof(rec.cleanup) == "function" then pcall(rec.cleanup) end
+				if st == 401 or (d and d.code == "locked") then forgetKey() end
+				notify((d and d.error) or "Your key stopped working.")
+				Main((d and d.error) or "Your key stopped working.")
+				return
+			end   -- anything else is a network hiccup: try again next time
+		end
+	end)
+	-- scripts you push live from the Admin panel (only when getgenv().HubListen = true, same as before)
+	if firstWatch and typeof(getgenv) == "function" and getgenv().HubListen then
+		task.spawn(function()
+			local since, waitS = nil, 30
+			while current() do
+				local d, _, st = hubSend("/loader/poll", { key = key, uid = player.UserId, since = since })
+				if st == 401 or st == 403 then return end
+				if d and d.ok then
+					since = d.last
+					if d.runs and #d.runs > 0 then for _, s in ipairs(d.runs) do runCode(s.name, s.code) end waitS = 30 else waitS = math.min(60, waitS + 10) end
+				end
+				task.wait(waitS)
+			end
+		end)
+	end
+end
+
+-- "Switch to Noble Mode" (Peasant hub, Home tab) calls this with the key typed in its pop-up -> true, or false + why
+local function useKey(key)
+	key = (tostring(key or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+	if key == "" then return false, "Paste your Noble key first." end
+	local d, err = hubSend("/loader/check", checkBody(key))
+	if not (d and d.ok) then return false, (d and d.error) or err or "Couldn't reach the server. Try again." end
+	if d.tier ~= "noble" then return false, "That key opens the Peasant version. Noble keys come from /key once you have Noble or a trial." end
+	local run, rerr = fetchRun(key)
+	if not (run and run.ok) then return false, (run and run.error) or rerr or "Couldn't load the Noble version. Try again." end
+	saveKey(key)   -- every run and server hop after this goes straight into Noble
+	env.ImpactUser = { tier = run.tier, name = run.name }
+	notify("Noble unlocked! Loading the Noble version...")
+	applyRun(run, true)   -- the Noble hub closes the Peasant hub by itself
+	watchKey(key, run.tier, tonumber(run.left))
+	return true
+end
+env.ImpactKeySystem.useKey = useKey
+
+------------------------------------------------------------------ THE KEY WINDOW
+local B_W, B_H = 680, 380   -- front
+local C_W, C_H = 420, 300   -- back: key accepted
+
+local function buildMain(startMsg)
+	local win = makeWindow(B_W, B_H)
+	local card, shade = win.card, win.shade
+	local busy = false
+
+	local faceB = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(B_W, B_H), BackgroundTransparency = 1, ZIndex = 2 }, card)
+	local faceC = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(C_W, C_H), BackgroundTransparency = 1, ZIndex = 2, Visible = false }, card)
+
+	------------------------------------------------ left side: logo + 3 steps + avatar
+	local logo = label(faceB, "I", 20, 38, 46, Color3.fromRGB(255, 244, 214), Enum.Font.GothamBlack)
+	logo.Size = UDim2.fromOffset(50, 54)
+	new("UIGradient", { Rotation = 90, Color = GOLD_SEQ }, logo)
+	local logoImg = new("ImageLabel", { Position = UDim2.fromOffset(16, 14), Size = UDim2.fromOffset(48, 48), BackgroundTransparency = 1, Visible = false, ZIndex = 3 }, faceB)
+	corner(logoImg, 99)
+	webImage(LOGO_URL, "IMPACT_server_icon.png", function(id)
+		if logoImg.Parent then logoImg.Image, logoImg.Visible, logo.Visible = id, true, false end
+	end)
+	new("UIGradient", { Color = GOLD_SEQ }, label(faceB, "Impact", 74, 30, 17, C.text, Enum.Font.GothamBold))
+	label(faceB, "Key System", 74, 50, 13, C.sub)
+	new("Frame", { Position = UDim2.fromOffset(230, 18), Size = UDim2.fromOffset(1, B_H - 36), BackgroundColor3 = Color3.fromRGB(42, 34, 22), BorderSizePixel = 0 }, faceB)
+
+	local STEP_TEXT = { { "Join our Discord", "Press the big button" }, { "Get your key", "Type /key in #get-key" }, { "Paste your key", "Then press Unlock" } }
+	local steps = {}
+	for i, st in ipairs(STEP_TEXT) do
+		local f = new("Frame", { Position = UDim2.fromOffset(16, 84 + (i - 1) * 62), Size = UDim2.fromOffset(198, 52), BackgroundColor3 = Color3.fromRGB(3, 2, 2), BackgroundTransparency = 1, BorderSizePixel = 0 }, faceB)
+		corner(f, 14)
+		local sk = stroke(f, Color3.fromRGB(58, 46, 30), 1)
+		local dot = new("TextLabel", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(12, 26), Size = UDim2.fromOffset(28, 28),
+			BackgroundColor3 = Color3.fromRGB(42, 34, 22), Text = tostring(i), TextColor3 = Color3.fromRGB(242, 220, 172), TextSize = 13, Font = Enum.Font.GothamBold }, f)
+		corner(dot, 99)
+		label(f, st[1], 50, 18, 13, Color3.fromRGB(242, 220, 172), Enum.Font.GothamMedium)
+		local s2 = label(f, st[2], 50, 35, 11, C.sub, Enum.Font.Gotham)
+		steps[i] = { f = f, stroke = sk, dot = dot, sub = s2, done = false }
+	end
+	local function stepDone(i, text)
+		local s = steps[i]
+		if not s or s.done then return end
+		s.done = true
+		s.dot.Text = "✓"
+		tw(s.dot, { BackgroundColor3 = Color3.fromRGB(240, 216, 166), TextColor3 = Color3.fromRGB(17, 14, 9) }, 0.25)
+		tw(s.f, { BackgroundTransparency = 0 }, 0.25)
+		tw(s.stroke, { Color = Color3.fromRGB(154, 123, 80), Thickness = 2 }, 0.25)
+		if text then s.sub.Text = text end
+		flame(s.dot, 0.6)
+	end
+	do   -- step 2 is a button: opens #get-key in Discord and copies its link
+		local s = steps[2]
+		local hit = new("TextButton", { Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", ZIndex = 5 }, s.f)
+		hit.MouseEnter:Connect(function() if not s.done then tw(s.f, { BackgroundTransparency = 0.4 }, 0.12) tw(s.stroke, { Color = Color3.fromRGB(170, 136, 88) }, 0.12) end end)
+		hit.MouseLeave:Connect(function() if not s.done then tw(s.f, { BackgroundTransparency = 1 }, 0.15) tw(s.stroke, { Color = Color3.fromRGB(58, 46, 30) }, 0.15) end end)
+		local stepBusy = false
+		hit.MouseButton1Click:Connect(function()
+			if stepBusy then return end
+			stepBusy = true
+			flame(s.f, 1.1)
+			local guildId, channelId = CONFIG.KEY_CHANNEL:match("channels/(%d+)/(%d+)")
+			if guildId then discordRequest({ cmd = "DEEP_LINK", args = { type = "CHANNEL", params = { guildId = guildId, channelId = channelId } } }) end
+			local old = s.sub.Text
+			s.sub.Text = copy(CONFIG.KEY_CHANNEL) and "Link copied!" or "Couldn't copy the link"
+			task.delay(2.5, function() if alive and s.sub.Text ~= "Done" then s.sub.Text = old end stepBusy = false end)
+		end)
+	end
+
+	local foot = new("Frame", { Position = UDim2.fromOffset(16, 304), Size = UDim2.fromOffset(198, 56), BackgroundColor3 = C.window, BackgroundTransparency = 0.3, BorderSizePixel = 0 }, faceB)
+	corner(foot, 16)
+	ashStroke(stroke(foot, nil, 2, 0.1), 110)
+	local avatar = new("ImageLabel", { Position = UDim2.fromOffset(10, 10), Size = UDim2.fromOffset(36, 36), BackgroundColor3 = Color3.fromRGB(174, 139, 90), BorderSizePixel = 0 }, foot)
+	corner(avatar, 99)
+	task.spawn(function()
+		local ok, img = pcall(function() return Players:GetUserThumbnailAsync(player.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100) end)
+		if ok and alive then avatar.Image = img end
+	end)
+	label(foot, "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}", 56, 20, 13, C.text, Enum.Font.GothamMedium)
+	local footState = label(foot, "Checking...", 56, 38, 11, Color3.fromRGB(240, 216, 166), Enum.Font.Gotham)
+
+	------------------------------------------------ right side
+	local RX, RW = 252, 406
+	label(faceB, "Get your key", RX, 38, 26, C.text, Enum.Font.GothamBold)
+	label(faceB, "Type /key in our Discord, then paste it here.", RX, 66, 14, C.sub, Enum.Font.Gotham)
+	local xBtn = new("TextButton", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(B_W - 30, 34), Size = UDim2.fromOffset(36, 36),
+		BackgroundTransparency = 1, Text = "X", TextColor3 = C.text, TextSize = 18, Font = Enum.Font.GothamBold }, faceB)
+	new("Frame", { Position = UDim2.fromOffset(RX, 88), Size = UDim2.fromOffset(RW, 1), BackgroundColor3 = Color3.fromRGB(74, 59, 38), BorderSizePixel = 0 }, faceB)
+
+	local dcBtn = button(faceB, "Join Our Discord Server", RX, 104, RW, 58, 19, Color3.fromRGB(38, 30, 20), Color3.fromRGB(222, 183, 108))
+	local dcBusy = false
+	dcBtn.MouseButton1Click:Connect(function()
+		if dcBusy then return end
+		dcBusy = true
+		flame(dcBtn, 1.3)
+		discordRequest({ cmd = "INVITE_BROWSER", args = { code = CONFIG.INVITE_CODE } })
+		dcBtn.Text = copy(CONFIG.DISCORD) and "Invite copied - paste it in your browser!" or CONFIG.DISCORD
+		stepDone(1, "Done")
+		task.delay(2.5, function() if alive then dcBtn.Text = "Join Our Discord Server" dcBusy = false end end)
+	end)
+
+	------------------------------------------------ back side (C): key accepted
+	local icoWrap = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(C_W / 2, 24), Size = UDim2.fromOffset(64, 64), BackgroundTransparency = 1 }, faceC)
+	local icoGlow = new("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(64, 64), BackgroundColor3 = Color3.fromRGB(245, 226, 182), BackgroundTransparency = 0.7, BorderSizePixel = 0 }, icoWrap)
+	corner(icoGlow, 99)
+	local ico = new("TextLabel", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.fromRGB(32, 26, 17), Text = "✓", TextColor3 = Color3.fromRGB(255, 244, 214), TextSize = 30, Font = Enum.Font.GothamBold }, icoWrap)
+	corner(ico, 99)
+	stroke(ico, Color3.fromRGB(240, 216, 166), 2)
+	local icoScale = new("UIScale", { Scale = 0.4 }, icoWrap)
+	label(faceC, "Verified!", C_W / 2, 112, 22, C.text, Enum.Font.GothamBold, Enum.TextXAlignment.Center)
+	local thanks = label(faceC, "Thank you for joining our server!", C_W / 2, 142, 13, C.sub, Enum.Font.Gotham, Enum.TextXAlignment.Center)
+	thanks.Size = UDim2.fromOffset(C_W - 30, 22)
+	thanks.TextTruncate = Enum.TextTruncate.AtEnd
+	local barBack = new("Frame", { Position = UDim2.fromOffset(22, 166), Size = UDim2.fromOffset(C_W - 44, 8), BackgroundColor3 = Color3.fromRGB(50, 40, 26), BorderSizePixel = 0 }, faceC)
+	corner(barBack, 99)
+	local bar = new("Frame", { Size = UDim2.fromScale(0, 1), BackgroundColor3 = Color3.fromRGB(255, 244, 214), BorderSizePixel = 0 }, barBack)
+	corner(bar, 99)
+	new("UIGradient", { Color = ColorSequence.new(Color3.fromRGB(110, 88, 57), Color3.fromRGB(247, 230, 190)) }, bar)
+	local pct = label(faceC, "0%", C_W / 2, 190, 12, C.sub, Enum.Font.GothamMedium, Enum.TextXAlignment.Center)
+	local function chip(x, w, text)
+		local f = new("Frame", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.fromOffset(x, 222), Size = UDim2.fromOffset(w, 32), BackgroundColor3 = Color3.fromRGB(53, 42, 28), BorderSizePixel = 0 }, faceC)
+		corner(f, 10)
+		stroke(f, Color3.fromRGB(110, 88, 57), 1)
+		local l = label(f, text, w / 2, 16, 12, Color3.fromRGB(255, 244, 214), Enum.Font.GothamMedium, Enum.TextXAlignment.Center)
+		l.Size = UDim2.fromOffset(w - 10, 20)
+		l.TextTruncate = Enum.TextTruncate.AtEnd
+		return l
+	end
+	chip(C_W / 2 - 84, 156, "Executor: " .. execName)
+	local tierChip = chip(C_W / 2 + 84, 156, "Key works ✓")
+
+	------------------------------------------------ FLIP (front to back) -> loading bar -> pop out -> your scripts
+	-- info = { key, tier = "noble" | "peasant", left (ms, -1 = forever), keyless }
+	local function flipAndLoad(info)
+		busy = true
+		local trial = info.tier == "noble" and info.left and info.left > 0
+		if info.keyless then
+			thanks.Text, tierChip.Text = "The script is keyless for now", "Keyless ✓"
+		elseif trial then
+			thanks.Text = 'Noble trial  ·  <font color="rgb(255,236,170)"><b>' .. fmtLeft(info.left) .. ' left</b></font>'
+			tierChip.Text = "Noble trial ✓"
+		elseif info.tier == "noble" then
+			local who = (info.name and info.name ~= "") and esc(info.name) or "Noble"
+			thanks.Text, tierChip.Text = 'Welcome, <font color="rgb(255,236,170)"><b>' .. who .. '</b></font>', "Noble ✓"
+		else
+			thanks.Text, tierChip.Text = "Peasant version", "Peasant ✓"
+		end
+		win.canDrag = false
+		footState.Text = "Key accepted"
+		-- download while the card turns, so the hub is ready by the time it closes
+		local fetched
+		task.spawn(function() fetched = { fetchRun(info.key or "") } end)
+		task.wait(0.35)
+		-- the front turns away: thinner and darker until it is a line
+		tw(card, { Size = UDim2.fromOffset(0, (B_H + C_H) / 2) }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		tw(shade, { BackgroundTransparency = 0.15 }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+		task.wait(0.31)
+		-- the back comes round
+		faceB.Visible, faceC.Visible = false, true
+		local shownAt = os.clock()
+		tw(card, { Size = UDim2.fromOffset(C_W, C_H) }, 0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		tw(shade, { BackgroundTransparency = 1 }, 0.38)
+		tw(icoScale, { Scale = 1 }, 0.5, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+		task.delay(0.2, function() flame(ico, 1.4) end)
+		task.spawn(function()
+			while alive and card.Parent do
+				icoGlow.Size, icoGlow.BackgroundTransparency = UDim2.fromOffset(64, 64), 0.7
+				tw(icoGlow, { Size = UDim2.fromOffset(88, 88), BackgroundTransparency = 1 }, 1.2, Enum.EasingStyle.Sine)
+				task.wait(1.3)
+			end
+		end)
+		local loadTime = math.max(0.3, CONFIG.VERIFIED_TIME - 0.35)   -- bar + the short pause after it = VERIFIED_TIME in total
+		while alive and os.clock() - shownAt < loadTime do
+			local k = (os.clock() - shownAt) / loadTime
+			local e = 1 - (1 - k) ^ 2
+			bar.Size = UDim2.fromScale(e, 1)
+			pct.Text = math.floor(e * 100) .. "%"
+			RunService.RenderStepped:Wait()
+		end
+		bar.Size, pct.Text = UDim2.fromScale(1, 1), "100%"
+		task.wait(0.35)
+		win.popOut()
+		close()
+		-- run what the key opens (waits for the download if it is still going)
+		local t0 = os.clock()
+		while not fetched and os.clock() - t0 < 30 do task.wait(0.1) end
+		if not current() then return end   -- the script was run again meanwhile: only the newest copy loads anything
+		local data, err, status = table.unpack(fetched or {})
+		if data and data.ok then
+			env.ImpactUser = { tier = data.tier, name = data.name or info.name }   -- the hub reads this ("Welcome, <Discord name>")
+			applyRun(data, false)
+			if not info.keyless then watchKey(info.key, data.tier, tonumber(data.left)) end
+		elseif status == 401 or status == 403 then
+			if status == 401 then forgetKey() end
+			Main((data and data.error) or "Your key stopped working.")
+		else
+			warn("[Impact] Couldn't get the scripts: " .. tostring((data and data.error) or err or status))
+			notify("Couldn't load the scripts. Run the script again in a minute.")
+		end
+	end
+
+	xBtn.MouseButton1Click:Connect(function()
+		if busy then return end
+		busy = true
+		win.popOut()
+		close()
+	end)
+
+	------------------------------------------------ key box + Unlock
+	label(faceB, "Your key", RX, 186, 14, Color3.fromRGB(242, 220, 172), Enum.Font.GothamMedium)
+	local keyRow = new("Frame", { Position = UDim2.fromOffset(RX, 202), Size = UDim2.fromOffset(RW, 48), BackgroundTransparency = 1 }, faceB)
+	local box = new("TextBox", { Size = UDim2.fromOffset(RW - 140, 48), BackgroundColor3 = C.field, BorderSizePixel = 0, ClearTextOnFocus = false,
+		Text = "", PlaceholderText = "Paste your key here", PlaceholderColor3 = Color3.fromRGB(120, 96, 62), TextColor3 = C.text,
+		TextSize = 15, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd }, keyRow)
+	corner(box, 16)
+	new("UIPadding", { PaddingLeft = UDim.new(0, 14), PaddingRight = UDim.new(0, 14) }, box)
+	local boxStroke = stroke(box, C.stroke, 1)
+	box.Focused:Connect(function() tw(boxStroke, { Color = Color3.fromRGB(222, 184, 110) }, 0.15) end)
+	local unlockBtn = button(keyRow, "Unlock", RW - 130, 0, 130, 48, 16, C.main, Color3.fromRGB(232, 203, 142))
+
+	local msg = new("Frame", { Position = UDim2.fromOffset(RX, 266), Size = UDim2.fromOffset(RW, 42), BackgroundColor3 = Color3.fromRGB(26, 21, 14), BorderSizePixel = 0, BackgroundTransparency = 1 }, faceB)
+	corner(msg, 12)
+	local msgStroke = stroke(msg, Color3.fromRGB(87, 70, 45), 1, 1)
+	local msgIcon = new("TextLabel", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromOffset(12, 21), Size = UDim2.fromOffset(22, 22),
+		BackgroundColor3 = Color3.fromRGB(87, 70, 45), BackgroundTransparency = 1, Text = "!", TextColor3 = Color3.fromRGB(255, 244, 214), TextTransparency = 1, TextSize = 12, Font = Enum.Font.GothamBold }, msg)
+	corner(msgIcon, 99)
+	local msgText = label(msg, "", 44, 21, 13, C.text, Enum.Font.GothamMedium)
+	msgText.Size = UDim2.fromOffset(RW - 56, 34)
+	msgText.TextWrapped = true
+	msgText.TextTransparency = 1
+	local function showMsg(text)
+		msgText.Text = text
+		tw(msg, { BackgroundTransparency = 0 }, 0.2) tw(msgStroke, { Transparency = 0 }, 0.2)
+		tw(msgIcon, { BackgroundTransparency = 0, TextTransparency = 0 }, 0.2) tw(msgText, { TextTransparency = 0 }, 0.2)
+	end
+	label(faceB, "Noble keys work on one device. Lost it or changed internet? Type /newkey.", RX, 344, 12, Color3.fromRGB(218, 176, 96), Enum.Font.Gotham)
+
+	box:GetPropertyChangedSignal("Text"):Connect(function() if #box.Text > 0 then stepDone(2, "Done") end end)
+	local shaking = false
+	local function shake()
+		if shaking then return end
+		shaking = true
+		boxStroke.Color, boxStroke.Thickness = Color3.fromRGB(255, 244, 214), 2
+		for _, dx in ipairs({ -9, 8, -6, 5, -3, 2, 0 }) do
+			keyRow.Position = UDim2.fromOffset(RX + dx, 202)
+			task.wait(0.045)
+		end
+		tw(boxStroke, { Color = C.stroke, Thickness = 1 }, 0.6)
+		shaking = false
+	end
+	local function tryUnlock()
+		if busy then return end
+		flame(unlockBtn, 1.2)
+		local key = (box.Text:gsub("^%s+", ""):gsub("%s+$", ""))
+		if key == "" then
+			showMsg('Type your key first  <font color="rgb(205,205,205)">· get it with /key in our Discord</font>')
+			task.spawn(shake)
+			return
+		end
+		busy = true
+		unlockBtn.Text = "Checking..."
+		local d, err, st = hubSend("/loader/check", checkBody(key))
+		if not alive or not current() then return end
+		unlockBtn.Text = "Unlock"
+		if d and d.ok then
+			saveKey(key)          -- remember it so the next run (and every server hop) unlocks by itself
+			stepDone(3, "Done")
+			task.spawn(flipAndLoad, { key = key, tier = d.tier, left = tonumber(d.left), name = d.name })
+		else
+			busy = false
+			if st == 401 or (d and d.code == "locked") then forgetKey() end   -- a dead key isn't tried again next time
+			showMsg(esc((d and d.error) or err or "Couldn't reach the server. Try again."))
+			task.spawn(shake)
+		end
+	end
+	unlockBtn.MouseButton1Click:Connect(tryUnlock)
+	box.FocusLost:Connect(function(enter)
+		tw(boxStroke, { Color = C.stroke, Thickness = 1 }, 0.2)
+		if enter then tryUnlock() end
+	end)
+
+	readable(card)
+	win.popIn()
+
+	-- FIRST: is the key system on? OFF -> straight in (keyless). ON -> the saved key is tried by itself, otherwise wait for a key.
+	task.spawn(function()
+		local on = keySystemOn()
+		if not alive then return end
+		if not on then
+			busy = true
+			footState.Text = "Keyless for now"
+			task.wait(0.6)
+			flipAndLoad({ keyless = true, key = loadKey() or "", tier = "peasant", left = -1 })   -- a saved Noble key still opens Noble
+			return
+		end
+		footState.Text = "Waiting for a key"
+		if startMsg then
+			showMsg(esc(startMsg))
+			task.spawn(shake)
+		end
+		local saved = loadKey()
+		if saved and not busy then
+			box.Text = saved
+			if saved:upper():sub(1, 7) == "IMPACT-" then   -- a personal (Noble / trial) key: straight in
+				task.delay(0.25, function() if alive and not busy then tryUnlock() end end)
+				return
+			end
+			-- the shared Peasant key: 3 seconds to switch to a Noble key first (click the box)
+			local cancelled = false
+			local conn = box.Focused:Connect(function()
+				if cancelled or busy then return end
+				cancelled = true
+				box.Text = ""
+				footState.Text = "Waiting for a key"
+				showMsg('Paste your key  <font color="rgb(205,205,205)">· Noble keys start with IMPACT-</font>')
+			end)
+			for n = 3, 1, -1 do
+				if cancelled or busy or not alive then break end
+				footState.Text = "Saved key in " .. n .. "s"
+				showMsg('Using your saved key in ' .. n .. 's  <font color="rgb(205,205,205)">· click the box to use a different key</font>')
+				task.wait(1)
+			end
+			conn:Disconnect()
+			if not cancelled and alive and not busy then
+				msgText.Text = ""
+				tryUnlock()
+			end
+		end
+	end)
+end
+
+Main = function(startMsg)
+	if not current() then return end
+	openGui()
+	buildMain(startMsg)
+end
+
+------------------------------------------------------------------ START
+task.spawn(Main)
+print("[Impact] Key system loaded.")
