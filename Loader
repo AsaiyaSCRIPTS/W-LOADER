@@ -411,8 +411,9 @@ Guard.fp=fp
 end
 local function tokenIn(v)return type(v)=="string"and v:match("%-%-IMPACT:(%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x%x)")end
 local function looksLikeHub(v)
-if type(v)~="string"or#v<60 then return false end
+if type(v)~="string"then return false end
 if tokenIn(v)then return true end
+if#v<60 then return false end
 for _,piece in ipairs(Guard.fp)do if v:find(piece,1,true)then return true end end
 return false
 end
@@ -463,13 +464,12 @@ end))
 end)
 hooked=ok and type(old)=="function"
 end
-if not hooked then
 local base=orig
-g[name]=function(...)
+g[name]=wrapC(function(...)
 if check(...)then return end
 return base(...)
-end
-end
+end)
+local _=hooked
 end
 pcall(guardOne,"writefile",2)
 pcall(guardOne,"appendfile",2)
