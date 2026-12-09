@@ -72,8 +72,9 @@ end
 local function hubSend(path, body)
 	local url, json = CONFIG.HUB_URL .. path, HttpService:JSONEncode(body)
 	local tried, seen, lastErr = 0, {}, nil
-	local fns = { syn and syn.request, http and http.request, http_request, request, fluxus and fluxus.request }
-	for _, req in ipairs(fns) do
+	local fns = { syn and syn.request or false, http and http.request or false, http_request or false, request or false, fluxus and fluxus.request or false }
+	for i = 1, #fns do   -- (a plain loop: missing ones are false, not nil, so none are skipped)
+		local req = fns[i]
 		if type(req) == "function" and not seen[req] then
 			seen[req] = true
 			tried += 1
