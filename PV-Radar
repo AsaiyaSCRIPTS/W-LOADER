@@ -10,6 +10,9 @@
 
 	RUN:       loadstring(game:HttpGet("https://raw.githubusercontent.com/AsaiyaSCRIPTS/W-LOADER/refs/heads/main/PV-Radar"))()
 	BOT MODE (bot accounts, no window, only reports eggs; hops from server to server by itself):
+	           bots STAY in their server and keep reporting it until any bot finds an egg worth hunting (a Divine,
+	           a Secret worth Mutant Shark or more, an Eternal worth Gorilla King or more: the relay decides). Then
+	           they all hop, each to a different server, until that wave ends, and wait again.
 	           getgenv().PV_BOT = true
 	           getgenv().PV_BOT_HOP = false     -- optional: stay in one server instead of hopping
 	           getgenv().PV_BOT_LIGHT = false   -- optional: keep drawing the game (bots turn 3D off to save power)
@@ -288,8 +291,9 @@ env.EGG_HUB_RUNNING = true
 -- ================================================================== SCANNER
 -- Reads the game's own egg data and reports the Cosmic+ eggs of this server to the relay. Runs for everyone:
 --   panel        : stays in its server and keeps reporting (Robbed shows up live)
---   BOT mode     : no window; HOPS from server to server (the relay hands each bot a different one), or stays when
---                  getgenv().PV_BOT_HOP = false
+--   BOT mode     : no window; waits in its server (reporting it) until the relay says a hunt is on (an egg worth
+--                  hunting was found this wave), then HOPS from server to server (the relay hands each bot a different
+--                  one) until the wave ends. Never hops with getgenv().PV_BOT_HOP = false
 -- Everything is inside one function on purpose, so this script stays under Lua's 200-locals limit.
 local function startScanner()
 	local RS = game:GetService("ReplicatedStorage")
@@ -428,6 +432,7 @@ local function startScanner()
 					out[u] = {
 						u = u, n = petName,
 						t = tostring(tier), v = earning(cfg, rec, muts), m = table.concat(muts, ", "),
+						b = cfg and tonumber(cfg.EarningRate) or nil,   -- the pet's base earnings: the relay's hunt rule
 						k = weight(tostring(rec.AssetCategory), rec),
 						s = tonumber(rec.AssetScale) or nil,
 						z = zoneOf(cfg, rec, petName),
@@ -594,6 +599,24 @@ local function startScanner()
 			if post(listOf(final)) == 200 then H.say("robbed/new eggs updated") end
 		end
 	end
+	-- NO HUNT (nothing worth hopping for this wave yet): stay in this server for `secs`, keep reporting it, so an egg
+	-- worth hunting that spawns HERE starts the hunt for every bot
+	H.hold = function(secs)
+		local t0 = os.clock()
+		while env.EGG_HUB_RUNNING and os.clock() - t0 < secs do
+			local now, total = read()
+			if now and total > 0 then
+				local list = build(now)
+				local ids = {}
+				for _, e in ipairs(list) do ids[#ids + 1] = e.u end
+				local sig = table.concat(ids, "|")
+				if sig ~= H.sig or os.clock() - (H.sentAt or -math.huge) >= CONFIG.REPORT_EVERY then
+					if post(list) == 200 then H.sig, H.sentAt = sig, os.clock() end
+				end
+			end
+			task.wait(CONFIG.SCAN_EVERY)
+		end
+	end
 	-- one page of Roblox's public server list (what the relay asked for)
 	H.page = function(cursor)
 		local url = ("https://games.roblox.com/v1/games/%s/servers/Public?sortOrder=Asc&limit=100"):format(tostring(game.PlaceId))
@@ -671,6 +694,7 @@ warn("[PV Finder BOT] could not download the script after 6 tries")
 			body.page = nil
 			if code == 200 and d and type(d.server_id) == "string" then
 				fails = 0
+				if H.holding then H.holding = false; H.say("an egg worth hunting spawned: hopping until the wave ends") end
 				H.say(("going to %s (%s/%s players)"):format(d.server_id, tostring(d.playing), tostring(d.max)))
 				if H.go(d.server_id) then return end
 			elseif code == 200 and d and d.fetch ~= nil then
@@ -681,6 +705,10 @@ warn("[PV Finder BOT] could not download the script after 6 tries")
 					H.say(("Roblox server list is rate limited: waiting %ds"):format(w))
 					task.wait(w)
 				end
+			elseif code == 200 and d and d.stay then
+				fails = 0
+				if not H.holding then H.holding = true; H.say("nothing worth hunting this wave: staying here and watching") end
+				H.hold(tonumber(d.wait) or 5)
 			elseif code == 200 and d and tonumber(d.wait) then
 				task.wait(tonumber(d.wait))
 			else
