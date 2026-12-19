@@ -354,6 +354,49 @@ local function startScanner()
 		if n and n > 0 and n < 1e7 then return math.floor(n * 100 + 0.5) / 100 end
 		return nil
 	end
+	-- the egg's zone for the website. Order: the game's AreaId (named zones) > pets that only live in one zone >
+	-- any Biome/Zone/World field > the AreaId made readable ("FrozenPeaksBiome" -> "Frozen Peaks"), so a zone
+	-- added by a game update still shows up with a sensible name instead of nothing.
+	S.AREAS = {
+		cherryblossom = "Cherry Blossom", lightdark = "Light Dark", angelsdemons = "Light Dark", titantemple = "Titan Temple",
+		enchantedforest = "Enchanted Forest", tundra = "Tundra", tundrabiome = "Tundra", tundraworld = "Tundra", tundrazone = "Tundra",
+		nutcrackerkingdom = "Nutcracker Kingdom", nutcracker = "Nutcracker Kingdom", candycaneforest = "Candycane Forest",
+		candycane = "Candycane Forest", christmasvillage = "Christmas Village", alien = "Alien", alienbiome = "Alien",
+		alienworld = "Alien", alienplanet = "Alien", alienplanetbiome = "Alien", alienlagoon = "Alien Lagoon",
+	}
+	-- zone IDs that change their ending between game versions (checked in this order)
+	S.AREA_PARTS = { { "nutcracker", "Nutcracker Kingdom" }, { "candycane", "Candycane Forest" },
+		{ "christmasvillage", "Christmas Village" }, { "alienlagoon", "Alien Lagoon" }, { "tundra", "Tundra" }, { "alien", "Alien" } }
+	S.PET_ZONE = {
+		flurryhare = "Tundra", frostwingowl = "Tundra", tundraox = "Tundra", glacierwalrus = "Tundra", glacierelk = "Tundra",
+		glacierhornrhino = "Tundra", frostbite = "Tundra", theabominable = "Tundra",
+		bloomfin = "Alien", vexlet = "Alien", bloomspire = "Alien", glacigon = "Alien", redmaw = "Alien", aurorastag = "Alien",
+		viridianprowler = "Alien", obsidianrex = "Alien", jellynova = "Alien", flarefish = "Alien", tideler = "Alien",
+		abyssjaw = "Alien", prismare = "Alien", nebulothkraken = "Alien",
+	}
+	local function zoneOf(cfg, rec, petName)
+		local area = rec and rec.AreaId
+		local key = norm(area)
+		if key ~= "" then
+			if S.AREAS[key] then return S.AREAS[key] end
+			for _, p in ipairs(S.AREA_PARTS) do if key:find(p[1], 1, true) then return p[2] end end
+		end
+		local byPet = S.PET_ZONE[norm(petName)]
+		if byPet then return byPet end
+		for _, src in ipairs({ cfg or {}, rec or {} }) do
+			for _, f in ipairs({ "Biome", "Zone", "World", "Area", "Island", "Map" }) do
+				local ok, v = pcall(function() return src[f] end)
+				if ok and type(v) == "table" then v = v.DisplayName or v.Name or v._id end
+				if ok and type(v) == "string" and v ~= "" then return v end
+			end
+		end
+		if key ~= "" then
+			local t = tostring(area):gsub("[_%s]*[Bb]iome$", ""):gsub("[_%s]*[Zz]one$", ""):gsub("[_%s]*[Ww]orld$", "")
+			t = t:gsub("[_%-]+", " "):gsub("(%l)(%u)", "%1 %2"):match("^%s*(.-)%s*$")
+			if t ~= "" then return t:sub(1, 40) end
+		end
+		return nil
+	end
 	local function rarity(cfg)
 		local r = cfg and cfg.Rarity
 		if type(r) == "table" then return r._id or r.id or r.Name end
@@ -381,10 +424,13 @@ local function startScanner()
 				if tier and not LOW[tostring(tier):lower()] then
 					local muts = mutNames(rec.Mutations)
 					local u = tostring(rec.Uid or key)
+					local petName = tostring((cfg and (cfg.DisplayName or cfg._id)) or rec.AssetCategory or "Egg")
 					out[u] = {
-						u = u, n = tostring((cfg and (cfg.DisplayName or cfg._id)) or rec.AssetCategory or "Egg"),
+						u = u, n = petName,
 						t = tostring(tier), v = earning(cfg, rec, muts), m = table.concat(muts, ", "),
 						k = weight(tostring(rec.AssetCategory), rec),
+						s = tonumber(rec.AssetScale) or nil,
+						z = zoneOf(cfg, rec, petName),
 					}
 				end
 			end
@@ -400,9 +446,10 @@ local function startScanner()
 	local function post(list)
 		local ok, body = pcall(HttpService.JSONEncode, HttpService, {
 			uid = tostring(LocalPlayer.UserId), name = LocalPlayer.Name, placeId = tostring(game.PlaceId), jobId = game.JobId, eggs = list,
+			players = #Players:GetPlayers(),
 		})
 		if not ok then return nil end
-		local okR, res = pcall(rq, { Url = CONFIG.HUB_HTTP .. "/pv/report", Method = "POST", Headers = { ["Content-Type"] = "application/json" }, Body = body })
+		local okR, res = pcall(rq, { Url = CONFIG.HUB_HTTP .. "/pv/report", Method = "POST", Timeout = 20, Headers = { ["Content-Type"] = "application/json" }, Body = body })
 		local code = okR and type(res) == "table" and tonumber(res.StatusCode or res.status) or nil
 		if code == 200 then
 			S.sent = {}
@@ -461,7 +508,7 @@ local function startScanner()
 	local H = { file = "PVFinder_bot_" .. tostring(LocalPlayer.UserId) .. ".txt", queued = false }
 	H.say = function(msg) print("[PV Finder BOT] " .. msg) end
 	H.call = function(method, url, data, auth)
-		local opt = { Url = url, Method = method, Headers = { ["Accept"] = "application/json" } }
+		local opt = { Url = url, Method = method, Timeout = 20, Headers = { ["Accept"] = "application/json" } }
 		if data ~= nil then
 			opt.Headers["Content-Type"] = "application/json"
 			opt.Body = HttpService:JSONEncode(data)
@@ -862,7 +909,7 @@ local function fetchOne(url)
 	local path = IMG_DIR .. "/" .. fname
 	local ok, asset = pcall(function()
 		if not isfile(path) then
-			local res = reqFn({ Url = url, Method = "GET" })
+			local res = reqFn({ Url = url, Method = "GET", Timeout = 20 })
 			if not (res and res.StatusCode == 200 and type(res.Body) == "string" and res.Body:sub(2, 4) == "PNG") then
 				return false
 			end
@@ -2805,7 +2852,7 @@ end
 -- one HTTP read of the whole list (startup, executors without WebSocket, and while the WebSocket reconnects)
 ACC.fetch = function()
 	if not reqFn then return nil end
-	local ok, res = pcall(reqFn, { Url = CONFIG.HUB_HTTP .. "/pv/feed?" .. ACC.who(), Method = "GET" })
+	local ok, res = pcall(reqFn, { Url = CONFIG.HUB_HTTP .. "/pv/feed?" .. ACC.who(), Method = "GET", Timeout = 20 })
 	if not (ok and type(res) == "table" and tonumber(res.StatusCode or res.status) == 200) then return nil end
 	local okj, d = pcall(function() return HttpService:JSONDecode(res.Body or res.body) end)
 	return (okj and type(d) == "table" and d.ok) and d or nil
