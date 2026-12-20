@@ -738,9 +738,9 @@ end
 
 local stopped = false
 
--- ================================================================== RADAR PANEL (classic PV Finder)
+-- ================================================================== RADAR PANEL (black, v3)
 -- The classic black PV Finder window, now signed in with radar keys (Kinzaro_ / Impact_ / PV_) and
--- Same look as the original window: only the sign-in (radar keys) and the data feed are new.
+-- painted with the radar's own colours and background picture (worst.homes dashboard -> Look).
 -- The owner's website Window can send this account to a server (staff auto join).
 -- ================================================================== LANGUAGE (English / Español)
 -- Every text the panel shows comes from I18N.T. The first run picks Spanish when Roblox is set to a Spanish
@@ -1122,6 +1122,50 @@ do
 	local a = FX.readAcc()
 	FX.radar = (a and FX.RADARS[a.radar]) and a.radar or "kinzaro"
 end
+FX.hex = function(h)
+	if type(h) ~= "string" or not h:match("^#%x%x%x%x%x%x$") then return nil end
+	return Color3.fromRGB(tonumber(h:sub(2, 3), 16), tonumber(h:sub(4, 5), 16), tonumber(h:sub(6, 7), 16))
+end
+FX.mix = function(a, b, t) return a:Lerp(b, t) end
+-- one quick read of the look before the window is built
+do
+	local look = nil
+	if reqFn then
+		local ok, res = pcall(reqFn, { Url = CONFIG.HUB_HTTP .. FX.RADARS[FX.radar] .. "/pv/site/look", Method = "GET", Timeout = 8 })
+		if ok and type(res) == "table" and tonumber(res.StatusCode or res.status) == 200 then
+			local okj, d = pcall(function() return HttpService:JSONDecode(res.Body or res.body or "") end)
+			if okj and type(d) == "table" and d.ok then look = d end
+		end
+	end
+	look = look or {}
+	FX.look = look
+	local wall = (tonumber(look.wallV) or 0) > 0
+	local bg = FX.hex(look.bg) or Color3.fromRGB(5, 5, 14)
+	local acc = FX.hex(look.accent) or Color3.fromRGB(33, 39, 196)
+	local hi = FX.hex(look.highlight) or Color3.fromRGB(255, 255, 255)
+	local line = FX.hex(look.line) or FX.mix(acc, Color3.new(1, 1, 1), 0.25)
+	local card = FX.hex(wall and look.cardP or look.card) or FX.hex(look.card) or FX.mix(bg, acc, 0.25)
+	local box = FX.hex(wall and look.boxP or look.box) or FX.hex(look.box) or FX.mix(bg, acc, 0.18)
+	FX.K = {
+		bg = bg, acc = acc, hi = hi, line = line, wall = wall,
+		join = FX.hex(look.join) or acc, joinTop = FX.hex(look.joinTop) or FX.hex(look.join) or acc,
+		top = FX.mix(bg, acc, 0.32), bottom = bg,
+	}
+	C.panel, C.titlebar = bg, FX.mix(bg, Color3.new(0, 0, 0), 0.4)
+	C.popup = FX.mix(bg, acc, 0.22)
+	C.card, C.box, C.line = card, box, line
+	C.select, C.track = acc, FX.mix(bg, Color3.new(1, 1, 1), 0.16)
+	C.light = FX.K.join
+	C.ash = FX.mix(Color3.fromRGB(150, 156, 175), hi, 0.15)
+	C.ashLite = FX.mix(line, Color3.new(1, 1, 1), 0.45)
+	if look.name and look.name ~= "" then CONFIG.TITLE = tostring(look.name):upper() .. " RADAR" end
+	if (tonumber(look.logoV) or 0) > 0 then
+		CONFIG.MINI_ICON = CONFIG.HUB_HTTP .. FX.RADARS[FX.radar] .. "/pv/site/gamepic?pic=logo&v=" .. tostring(look.logoV)
+	end
+	FX.shine = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, line), ColorSequenceKeypoint.new(0.5, hi), ColorSequenceKeypoint.new(1, line),
+	})
+end
 
 local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 80, 80)),
@@ -1134,9 +1178,9 @@ local RAINBOW = ColorSequence.new({
 
 -- tier badges stay readable in greyscale: brighter = rarer
 local TIER_BADGE = {
-	Divine  = { bg = Color3.fromRGB(245, 245, 247), fg = C.black },
-	Eternal = { bg = Color3.fromRGB(165, 165, 172), fg = C.black },
-	Secret  = { bg = Color3.fromRGB(78, 78, 86),    fg = C.white },
+	Divine  = { bg = Color3.fromRGB(255, 214, 92),  fg = C.black },
+	Eternal = { bg = Color3.fromRGB(181, 108, 255), fg = C.white },
+	Secret  = { bg = Color3.fromRGB(255, 77, 109),  fg = C.white },
 }
 
 local parentGui
@@ -1159,12 +1203,22 @@ local main = mk("Frame", {
 corner(main, 14)
 mk("UIGradient", {
 	Rotation = 90,
-	Color = ColorSequence.new(Color3.fromRGB(26, 26, 30), Color3.fromRGB(11, 11, 13)),
+	Color = ColorSequence.new(FX.K.top, FX.K.bottom),
 }, main)
 -- thick border with a shine that slowly travels around it
 FX.stroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, main)
 FX.grad = mk("UIGradient", { Color = FX.shine }, FX.stroke)
 local mainScale = mk("UIScale", { Scale = 0.9 }, main)
+if FX.K.wall then
+	FX.wall = mk("ImageLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, Image = "", ZIndex = 0 }, main)
+	corner(FX.wall, 14)
+	local dim = math.clamp(tonumber(FX.look.dim) or 55, 0, 95) / 100
+	FX.wallDim = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, main)
+	corner(FX.wallDim, 14)
+	loadImage({ CONFIG.HUB_HTTP .. FX.RADARS[FX.radar] .. "/pv/site/gamepic?pic=wall&v=" .. tostring(FX.look.wallV) }, function(asset)
+		if FX.wall and FX.wall.Parent then FX.wall.Image = asset; FX.wallDim.BackgroundTransparency = 1 - dim end
+	end)
+end
 
 -- ------------------------------------------------ remember window position
 local POS_FILE = "PVFinder_pos.json"
@@ -1197,7 +1251,7 @@ end
 -- title bar (drag handle)
 local title = mk("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Color3.new(1, 1, 1) }, main)
 corner(title, 14)
-mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(40, 40, 45), Color3.fromRGB(10, 10, 12)) }, title)
+mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(FX.mix(FX.K.bg, FX.K.acc, 0.45), FX.mix(FX.K.bg, Color3.new(0, 0, 0), 0.3)) }, title)
 
 -- shimmer line under the title
 FX.line = mk("Frame", {
@@ -1284,7 +1338,7 @@ do
 		Text = "", AutoButtonColor = false, Visible = false,
 	}, gui)
 	corner(mini, 14)
-	mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.fromRGB(34, 34, 38), Color3.fromRGB(10, 10, 12)) }, mini)
+	mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(FX.K.top, FX.K.bottom) }, mini)
 	FX.miniScale = mk("UIScale", { Scale = 1 }, mini)
 	FX.miniStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, mini)
 	FX.miniGrad = mk("UIGradient", { Color = FX.shine }, FX.miniStroke)
@@ -2233,8 +2287,8 @@ local function makeCard(a, delay)
 	}, c)
 
 	local join = mk("TextButton", {
-		Size = UDim2.new(0, 70, 0, 40), Position = UDim2.new(1, -78, 0.5, -20), BackgroundColor3 = C.light,
-		Text = L("join"), TextColor3 = C.black, Font = Enum.Font.GothamBlack, TextSize = 16,
+		Size = UDim2.new(0, 70, 0, 40), Position = UDim2.new(1, -78, 0.5, -20), BackgroundColor3 = FX.K.join,
+		Text = L("join"), TextColor3 = (FX.K.join.R * 0.299 + FX.K.join.G * 0.587 + FX.K.join.B * 0.114) > 0.6 and C.black or C.white, Font = Enum.Font.GothamBlack, TextSize = 16,
 	}, c)
 	corner(join, 8)
 	if th then
