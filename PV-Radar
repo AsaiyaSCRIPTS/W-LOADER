@@ -1127,45 +1127,60 @@ FX.hex = function(h)
 	return Color3.fromRGB(tonumber(h:sub(2, 3), 16), tonumber(h:sub(4, 5), 16), tonumber(h:sub(6, 7), 16))
 end
 FX.mix = function(a, b, t) return a:Lerp(b, t) end
--- one quick read of the look before the window is built
-do
-	local look = nil
-	if reqFn then
-		local ok, res = pcall(reqFn, { Url = CONFIG.HUB_HTTP .. FX.RADARS[FX.radar] .. "/pv/site/look", Method = "GET", Timeout = 8 })
-		if ok and type(res) == "table" and tonumber(res.StatusCode or res.status) == 200 then
-			local okj, d = pcall(function() return HttpService:JSONDecode(res.Body or res.body or "") end)
-			if okj and type(d) == "table" and d.ok then look = d end
-		end
+-- the original black window's colours: used when a radar has no Look set on its dashboard
+FX.PAL = { "panel", "titlebar", "popup", "card", "box", "line", "ash", "ashLite", "light", "select", "track" }
+FX.ORIG = {}
+for _, k in ipairs(FX.PAL) do FX.ORIG[k] = C[k] end
+FX.KEYS = { "join", "top", "bottom", "tTop", "tBot", "mTop", "mBot" }
+-- the radar's Look (worst.homes dashboard): {} when it can't be read
+FX.getLook = function(radar)
+	if not reqFn then return {} end
+	local ok, res = pcall(reqFn, { Url = CONFIG.HUB_HTTP .. (FX.RADARS[radar] or "/kinzaro") .. "/pv/site/look", Method = "GET", Timeout = 8 })
+	if ok and type(res) == "table" and tonumber(res.StatusCode or res.status) == 200 then
+		local okj, d = pcall(function() return HttpService:JSONDecode(res.Body or res.body or "") end)
+		if okj and type(d) == "table" and d.ok then return d end
 	end
-	look = look or {}
-	FX.look = look
-	local wall = (tonumber(look.wallV) or 0) > 0
-	local bg = FX.hex(look.bg) or Color3.fromRGB(5, 5, 14)
-	local acc = FX.hex(look.accent) or Color3.fromRGB(33, 39, 196)
-	local hi = FX.hex(look.highlight) or Color3.fromRGB(255, 255, 255)
-	local line = FX.hex(look.line) or FX.mix(acc, Color3.new(1, 1, 1), 0.25)
-	local card = FX.hex(wall and look.cardP or look.card) or FX.hex(look.card) or FX.mix(bg, acc, 0.25)
-	local box = FX.hex(wall and look.boxP or look.box) or FX.hex(look.box) or FX.mix(bg, acc, 0.18)
-	FX.K = {
-		bg = bg, acc = acc, hi = hi, line = line, wall = wall,
-		join = FX.hex(look.join) or acc, joinTop = FX.hex(look.joinTop) or FX.hex(look.join) or acc,
-		top = FX.mix(bg, acc, 0.32), bottom = bg,
-	}
-	C.panel, C.titlebar = bg, FX.mix(bg, Color3.new(0, 0, 0), 0.4)
-	C.popup = FX.mix(bg, acc, 0.22)
-	C.card, C.box, C.line = card, box, line
-	C.select, C.track = acc, FX.mix(bg, Color3.new(1, 1, 1), 0.16)
-	C.light = FX.K.join
-	C.ash = FX.mix(Color3.fromRGB(150, 156, 175), hi, 0.15)
-	C.ashLite = FX.mix(line, Color3.new(1, 1, 1), 0.45)
-	if look.name and look.name ~= "" then CONFIG.TITLE = tostring(look.name):upper() .. " RADAR" end
-	if (tonumber(look.logoV) or 0) > 0 then
-		CONFIG.MINI_ICON = CONFIG.HUB_HTTP .. FX.RADARS[FX.radar] .. "/pv/site/gamepic?pic=logo&v=" .. tostring(look.logoV)
-	end
-	FX.shine = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, line), ColorSequenceKeypoint.new(0.5, hi), ColorSequenceKeypoint.new(1, line),
-	})
+	return {}
 end
+-- the window's colours for one Look. No colours set = the original black PV Finder window.
+FX.theme = function(look)
+	local T = { C = {}, K = {}, look = look }
+	local bg, acc = FX.hex(look.bg), FX.hex(look.accent)
+	if not (bg or acc or FX.hex(look.line) or FX.hex(look.card)) then
+		for _, k in ipairs(FX.PAL) do T.C[k] = FX.ORIG[k] end
+		T.K = { join = FX.ORIG.light, top = Color3.fromRGB(26, 26, 30), bottom = Color3.fromRGB(11, 11, 13), tTop = Color3.fromRGB(40, 40, 45),
+			tBot = Color3.fromRGB(10, 10, 12), mTop = Color3.fromRGB(34, 34, 38), mBot = Color3.fromRGB(10, 10, 12) }
+		T.shine = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 70, 78)), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 70, 78)) })
+	else
+		local wall = (tonumber(look.wallV) or 0) > 0
+		bg = bg or Color3.fromRGB(5, 5, 14); acc = acc or Color3.fromRGB(33, 39, 196)
+		local hi = FX.hex(look.highlight) or Color3.fromRGB(255, 255, 255)
+		local line = FX.hex(look.line) or FX.mix(acc, Color3.new(1, 1, 1), 0.25)
+		local join = FX.hex(look.join) or acc
+		T.C = {
+			panel = bg, titlebar = FX.mix(bg, Color3.new(0, 0, 0), 0.4), popup = FX.mix(bg, acc, 0.22),
+			card = FX.hex(wall and look.cardP or look.card) or FX.hex(look.card) or FX.mix(bg, acc, 0.25),
+			box = FX.hex(wall and look.boxP or look.box) or FX.hex(look.box) or FX.mix(bg, acc, 0.18),
+			line = line, ash = FX.mix(Color3.fromRGB(150, 156, 175), hi, 0.15), ashLite = FX.mix(line, Color3.new(1, 1, 1), 0.45),
+			light = join, select = acc, track = FX.mix(bg, Color3.new(1, 1, 1), 0.16),
+		}
+		local top = FX.mix(bg, acc, 0.32)
+		T.K = { join = join, top = top, bottom = bg, tTop = FX.mix(bg, acc, 0.45), tBot = FX.mix(bg, Color3.new(0, 0, 0), 0.3), mTop = top, mBot = bg }
+		T.shine = ColorSequence.new({ ColorSequenceKeypoint.new(0, line), ColorSequenceKeypoint.new(0.5, hi), ColorSequenceKeypoint.new(1, line) })
+	end
+	T.title = (type(look.name) == "string" and look.name ~= "") and (look.name:upper() .. " RADAR") or nil
+	T.logo = (tonumber(look.logoV) or 0) > 0 and (CONFIG.HUB_HTTP .. (FX.RADARS[FX.radar] or "/kinzaro") .. "/pv/site/gamepic?pic=logo&v=" .. tostring(look.logoV)) or nil
+	return T
+end
+FX.useTheme = function(T)
+	FX.T, FX.K, FX.look = T, T.K, T.look
+	for _, k in ipairs(FX.PAL) do C[k] = T.C[k] end
+	FX.shine = T.shine
+	if T.title then CONFIG.TITLE = T.title end
+end
+-- read the Look of the radar this window belongs to before the window is built
+FX.useTheme(FX.theme(FX.getLook(FX.radar)))
+if FX.T.logo then CONFIG.MINI_ICON = FX.T.logo end
 
 local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 80, 80)),
@@ -1209,15 +1224,56 @@ mk("UIGradient", {
 FX.stroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, main)
 FX.grad = mk("UIGradient", { Color = FX.shine }, FX.stroke)
 local mainScale = mk("UIScale", { Scale = 0.9 }, main)
-if FX.K.wall then
-	FX.wall = mk("ImageLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, Image = "", ZIndex = 0 }, main)
-	corner(FX.wall, 14)
-	local dim = math.clamp(tonumber(FX.look.dim) or 55, 0, 95) / 100
-	FX.wallDim = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, main)
-	corner(FX.wallDim, 14)
-	loadImage({ CONFIG.HUB_HTTP .. FX.RADARS[FX.radar] .. "/pv/site/gamepic?pic=wall&v=" .. tostring(FX.look.wallV) }, function(asset)
-		if FX.wall and FX.wall.Parent then FX.wall.Image = asset; FX.wallDim.BackgroundTransparency = 1 - dim end
+-- the radar's background picture behind everything (dimmed like the website); none = plain window
+FX.setWall = function(look)
+	if not FX.wall then
+		FX.wall = mk("ImageLabel", { Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, Image = "", ZIndex = 0 }, main)
+		corner(FX.wall, 14)
+		FX.wallDim = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, main)
+		corner(FX.wallDim, 14)
+	end
+	FX.wall.Image = ""
+	FX.wallDim.BackgroundTransparency = 1
+	local v = tonumber(look.wallV) or 0
+	if v <= 0 then return end
+	local dim = math.clamp(tonumber(look.dim) or 55, 0, 95) / 100
+	loadImage({ CONFIG.HUB_HTTP .. (FX.RADARS[FX.radar] or "/kinzaro") .. "/pv/site/gamepic?pic=wall&v=" .. tostring(v) }, function(asset)
+		if FX.wall and FX.wall.Parent and FX.look == look then FX.wall.Image = asset; FX.wallDim.BackgroundTransparency = 1 - dim end
 	end)
+end
+FX.setWall(FX.look)
+-- a key for another radar was entered: repaint the window in that radar's Look (cards are rebuilt by the new feed)
+FX.retheme = function()
+	local old, new = FX.T, FX.theme(FX.getLook(FX.radar))
+	local swap = {}
+	for _, k in ipairs(FX.PAL) do swap[#swap + 1] = { old.C[k], new.C[k] } end
+	for _, k in ipairs(FX.KEYS) do swap[#swap + 1] = { old.K[k], new.K[k] } end
+	local function map(c)
+		for _, p in ipairs(swap) do
+			local a = p[1]
+			if a and math.abs(a.R - c.R) + math.abs(a.G - c.G) + math.abs(a.B - c.B) < 0.006 then return p[2] end
+		end
+		return c
+	end
+	local oldTitle = CONFIG.TITLE
+	for _, o in ipairs(gui:GetDescendants()) do
+		for _, prop in ipairs({ "BackgroundColor3", "TextColor3", "ImageColor3", "ScrollBarImageColor3", "PlaceholderColor3" }) do
+			pcall(function() local c = o[prop]; if c then o[prop] = map(c) end end)
+		end
+		if o:IsA("UIStroke") then pcall(function() o.Color = map(o.Color) end) end
+		if o:IsA("UIGradient") and o ~= FX.grad and o ~= FX.miniGrad and o ~= FX.shimmer then
+			pcall(function()
+				local ks = {}
+				for _, kp in ipairs(o.Color.Keypoints) do ks[#ks + 1] = ColorSequenceKeypoint.new(kp.Time, map(kp.Value)) end
+				o.Color = ColorSequence.new(ks)
+			end)
+		end
+		if new.title and o:IsA("TextLabel") and o.Text == oldTitle then o.Text = new.title end
+	end
+	FX.useTheme(new)
+	if FX.grad then FX.grad.Color = FX.shine end
+	if FX.miniGrad then FX.miniGrad.Color = FX.shine end
+	FX.setWall(new.look)
 end
 
 -- ------------------------------------------------ remember window position
@@ -1251,7 +1307,7 @@ end
 -- title bar (drag handle)
 local title = mk("Frame", { Size = UDim2.new(1, 0, 0, 38), BackgroundColor3 = Color3.new(1, 1, 1) }, main)
 corner(title, 14)
-mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(FX.mix(FX.K.bg, FX.K.acc, 0.45), FX.mix(FX.K.bg, Color3.new(0, 0, 0), 0.3)) }, title)
+mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(FX.K.tTop, FX.K.tBot) }, title)
 
 -- shimmer line under the title
 FX.line = mk("Frame", {
@@ -1338,7 +1394,7 @@ do
 		Text = "", AutoButtonColor = false, Visible = false,
 	}, gui)
 	corner(mini, 14)
-	mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(FX.K.top, FX.K.bottom) }, mini)
+	mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(FX.K.mTop, FX.K.mBot) }, mini)
 	FX.miniScale = mk("UIScale", { Scale = 1 }, mini)
 	FX.miniStroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, mini)
 	FX.miniGrad = mk("UIGradient", { Color = FX.shine }, FX.miniStroke)
@@ -2832,6 +2888,18 @@ ACC.setLeft = function(sec, bots, name)
 end
 
 ACC.nowMs = function() return DateTime.now().UnixTimestampMillis + (ACC.skew or 0) end
+-- egg weight short, like the website: 67304.42 -> 67.3K, 1787100 -> 1.79M
+ACC.short = function(v)
+	for _, u in ipairs({ { 1e12, "T" }, { 1e9, "B" }, { 1e6, "M" }, { 1e3, "K" } }) do
+		if v >= u[1] then
+			local n = v / u[1]
+			local t = n >= 100 and ("%d"):format(math.floor(n + 0.5)) or n >= 10 and ("%.1f"):format(n) or ("%.2f"):format(n)
+			if t:find("%.") then t = t:gsub("0+$", ""):gsub("%.$", "") end
+			return t .. u[2]
+		end
+	end
+	return ("%g"):format(math.floor(v * 10 + 0.5) / 10)
+end
 -- an egg the relay already knows was robbed: its card says so straight away
 ACC.markRobbed = function(a)
 	if not a or a.robbed then return end
@@ -2844,7 +2912,7 @@ ACC.conv = function(e)
 	if type(e) ~= "table" then return nil end
 	return {
 		id = tonumber(e.id), placeId = tostring(e.placeId or ""), jobId = e.jobId, egg = e.name, tier = e.tier,
-		value = tonumber(e.value) or 0, mutation = e.mutation, kg = tonumber(e.kg) and ("%g kg"):format(tonumber(e.kg)) or "", players = "",
+		value = tonumber(e.value) or 0, mutation = e.mutation, kg = tonumber(e.kg) and (ACC.short(tonumber(e.kg)) .. " kg") or "", players = "",
 		left = tonumber(e.ends) and math.max(0, e.ends - ACC.nowMs()) or nil, age = 0, wasRobbed = (tonumber(e.robbed) or 0) > 0,
 	}
 end
@@ -3388,8 +3456,10 @@ ACC.startFree = function() return ACC.login() end
 ACC.login = function(key)
 	if not reqFn then return false, "This executor can't make web requests." end
 	if key then
+		local was = FX.radar
 		local ok, err = ACC.signIn(key)
 		if not ok then return false, err end
+		if FX.radar ~= was then pcall(FX.retheme) end
 	elseif not ACC.token then
 		local saved = FX.readAcc()
 		if saved and type(saved.key) == "string" and saved.key ~= "" then
