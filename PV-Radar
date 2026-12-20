@@ -1143,7 +1143,8 @@ FX.getLook = function(radar)
 	return {}
 end
 -- the window's colours for one Look. No colours set = the original black PV Finder window.
-FX.theme = function(look)
+FX.theme = function(look, free)
+	if free then look = {} end
 	local T = { C = {}, K = {}, look = look }
 	local bg, acc = FX.hex(look.bg), FX.hex(look.accent)
 	if not (bg or acc or FX.hex(look.line) or FX.hex(look.card)) then
@@ -1168,8 +1169,8 @@ FX.theme = function(look)
 		T.K = { join = join, top = top, bottom = bg, tTop = FX.mix(bg, acc, 0.45), tBot = FX.mix(bg, Color3.new(0, 0, 0), 0.3), mTop = top, mBot = bg }
 		T.shine = ColorSequence.new({ ColorSequenceKeypoint.new(0, line), ColorSequenceKeypoint.new(0.5, hi), ColorSequenceKeypoint.new(1, line) })
 	end
-	T.title = (type(look.name) == "string" and look.name ~= "") and (look.name:upper() .. " RADAR") or nil
-	T.logo = (tonumber(look.logoV) or 0) > 0 and (CONFIG.HUB_HTTP .. (FX.RADARS[FX.radar] or "/kinzaro") .. "/pv/site/gamepic?pic=logo&v=" .. tostring(look.logoV)) or nil
+	T.title = free and "FREE RADAR" or (type(look.name) == "string" and look.name ~= "") and (look.name:upper() .. " RADAR") or nil
+	T.logo = (tonumber(look.logoV) or 0) > 0 and (CONFIG.HUB_HTTP .. (FX.RADARS[FX.radar] or "/kinzaro") .. "/pv/site/gamepic?pic=logo&v=" .. tostring(look.logoV) .. "&f=/" .. tostring(FX.radar) .. "-logo-" .. tostring(look.logoV) .. ".png") or nil
 	return T
 end
 FX.useTheme = function(T)
@@ -1178,8 +1179,12 @@ FX.useTheme = function(T)
 	FX.shine = T.shine
 	if T.title then CONFIG.TITLE = T.title end
 end
--- read the Look of the radar this window belongs to before the window is built
-FX.useTheme(FX.theme(FX.getLook(FX.radar)))
+-- which theme to start with: a saved key = its radar's Look, no key = the free (black) window
+do
+	local a = FX.readAcc()
+	FX.themeKey = (a and type(a.key) == "string" and a.key ~= "") and FX.radar or "free"
+end
+FX.useTheme(FX.themeKey == "free" and FX.theme({}, true) or FX.theme(FX.getLook(FX.radar)))
 if FX.T.logo then CONFIG.MINI_ICON = FX.T.logo end
 
 local RAINBOW = ColorSequence.new({
@@ -1237,14 +1242,16 @@ FX.setWall = function(look)
 	local v = tonumber(look.wallV) or 0
 	if v <= 0 then return end
 	local dim = math.clamp(tonumber(look.dim) or 55, 0, 95) / 100
-	loadImage({ CONFIG.HUB_HTTP .. (FX.RADARS[FX.radar] or "/kinzaro") .. "/pv/site/gamepic?pic=wall&v=" .. tostring(v) }, function(asset)
+	loadImage({ CONFIG.HUB_HTTP .. (FX.RADARS[FX.radar] or "/kinzaro") .. "/pv/site/gamepic?pic=wall&v=" .. tostring(v) .. "&f=/" .. tostring(FX.radar) .. "-wall-" .. tostring(v) .. ".png" }, function(asset)
 		if FX.wall and FX.wall.Parent and FX.look == look then FX.wall.Image = asset; FX.wallDim.BackgroundTransparency = 1 - dim end
 	end)
 end
 FX.setWall(FX.look)
 -- a key for another radar was entered: repaint the window in that radar's Look (cards are rebuilt by the new feed)
-FX.retheme = function()
-	local old, new = FX.T, FX.theme(FX.getLook(FX.radar))
+FX.retheme = function(want)
+	want = want or FX.radar
+	local old, new = FX.T, want == "free" and FX.theme({}, true) or FX.theme(FX.getLook(FX.radar))
+	FX.themeKey = want
 	local swap = {}
 	for _, k in ipairs(FX.PAL) do swap[#swap + 1] = { old.C[k], new.C[k] } end
 	for _, k in ipairs(FX.KEYS) do swap[#swap + 1] = { old.K[k], new.K[k] } end
@@ -1274,6 +1281,20 @@ FX.retheme = function()
 	if FX.grad then FX.grad.Color = FX.shine end
 	if FX.miniGrad then FX.miniGrad.Color = FX.shine end
 	FX.setWall(new.look)
+	if FX.logo then
+		FX.logo.Image = ""
+		if new.logo then loadImage({ new.logo }, function(asset) if FX.logo and FX.logo.Parent and FX.T == new then FX.logo.Image = asset end end) end
+	end
+end
+-- free <-> key, or a key for another radar: repaint when the wanted theme changes
+FX.sync = function()
+	local S = ACC.session
+	if not S or S.free == nil then return end
+	local want = S.free and "free" or FX.radar
+	if want ~= FX.themeKey and not FX.busy then
+		FX.busy = true
+		task.spawn(function() pcall(FX.retheme, want); FX.busy = false; FX.sync() end)
+	end
 end
 
 -- ------------------------------------------------ remember window position
@@ -2948,6 +2969,7 @@ ACC.applyStatus = function(st)
 			ACC.banner("verified", { name = S.name or LocalPlayer.Name, hideAfter = 3 })
 		end
 	end
+	FX.sync()
 end
 
 -- an egg the relay no longer has: still inside its cycle (and within your limit) = it was robbed, so the
@@ -3456,10 +3478,8 @@ ACC.startFree = function() return ACC.login() end
 ACC.login = function(key)
 	if not reqFn then return false, "This executor can't make web requests." end
 	if key then
-		local was = FX.radar
 		local ok, err = ACC.signIn(key)
 		if not ok then return false, err end
-		if FX.radar ~= was then pcall(FX.retheme) end
 	elseif not ACC.token then
 		local saved = FX.readAcc()
 		if saved and type(saved.key) == "string" and saved.key ~= "" then
