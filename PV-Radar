@@ -980,7 +980,20 @@ end
 P.btn = function(props, parent)
 	local b = P.text(props, parent)
 	b.AutoButtonColor = false
+	if props.BackgroundColor3 and props.BackgroundTransparency == nil then b.BackgroundTransparency = 0 end   -- a coloured button is solid
 	return b
+end
+-- the website's raised JOIN button: colour on top, a darker edge 3px below it
+P.joinBtn = function(parent, color, txt, pos, size)
+	local hold = P.mk("Frame", { Size = size or UDim2.fromOffset(78, 32), Position = pos, BackgroundTransparency = 1 }, parent)
+	P.round(P.mk("Frame", { Size = UDim2.new(1, 0, 1, -3), Position = UDim2.fromOffset(0, 3), BackgroundColor3 = P.mix(color, Color3.new(0, 0, 0), 0.45), BorderSizePixel = 0 }, hold), 9)
+	local b = P.round(P.btn({ Class = "TextButton", Size = UDim2.new(1, 0, 1, -3), BackgroundColor3 = color, Text = txt, TextColor3 = P.ink(color),
+		Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center }, hold), 9)
+	P.mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(210, 210, 210)) }, b)
+	b.MouseButton1Down:Connect(function() b.Position = UDim2.fromOffset(0, 2) end)
+	b.MouseButton1Up:Connect(function() b.Position = UDim2.fromOffset(0, 0) end)
+	b.MouseLeave:Connect(function() b.Position = UDim2.fromOffset(0, 0) end)
+	return b, hold
 end
 -- a heartbeat line drawn from short bars (points in a 160 x 40 box), inside a CanvasGroup so one gradient can sweep over it
 P.ECG = { { 0, 22 }, { 28, 22 }, { 32, 18 }, { 36, 22 }, { 44, 22 }, { 48, 6 }, { 53, 34 }, { 57, 14 }, { 60, 22 }, { 80, 22 }, { 84, 18 }, { 88, 22 }, { 96, 22 },
@@ -1013,8 +1026,8 @@ P.scope = function(parent, size, props)
 	local spin = P.mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1 }, f)
 	for i = 0, 7 do   -- the arm and its fading trail (each in its own full-size holder: frames turn around their own middle)
 		local hold = P.mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Rotation = -i * 5 }, spin)
-		P.mk("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.5, 0, 0, i == 0 and 2 or 3),
-			BackgroundColor3 = P.C.accent, BackgroundTransparency = i == 0 and 0 or 0.55 + i * 0.055, BorderSizePixel = 0 }, hold)
+		P.mk("Frame", { AnchorPoint = Vector2.new(0, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.new(0.5, 0, 0, i == 0 and 2 or 1),
+			BackgroundColor3 = P.C.accent, BackgroundTransparency = i == 0 and 0 or 0.62 + i * 0.045, BorderSizePixel = 0 }, hold)
 	end
 	P.round(P.mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(4, 4), BackgroundColor3 = P.C.tx }, f), true)
 	P.tw(spin, 3, { Rotation = 360 }, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1)
@@ -1043,7 +1056,7 @@ P.build = function()
 	P.mk("Frame", { Size = UDim2.new(1, 0, 0, 1), Position = UDim2.new(0, 0, 1, -1), BackgroundColor3 = C.line, BorderSizePixel = 0 }, U.top)
 	local logo = P.round(P.mk("Frame", { Size = UDim2.fromOffset(28, 28), Position = UDim2.fromOffset(10, 8), BackgroundColor3 = C.accent }, U.top), 8)
 	P.text({ Size = UDim2.fromScale(1, 1), Text = P.name:sub(1, 1):upper(), Font = Enum.Font.FredokaOne, TextSize = 18, TextColor3 = P.ink(C.accent), TextXAlignment = Enum.TextXAlignment.Center }, logo)
-	P.text({ Size = UDim2.new(1, -190, 1, 0), Position = UDim2.fromOffset(46, 0), RichText = true, Font = Enum.Font.FredokaOne, TextSize = 17, TextTruncate = Enum.TextTruncate.AtEnd,
+	P.text({ Size = UDim2.new(1, -236, 1, 0), Position = UDim2.fromOffset(46, 0), RichText = true, Font = Enum.Font.FredokaOne, TextSize = 17, TextTruncate = Enum.TextTruncate.AtEnd,
 		Text = ('%s <font color="%s">RADAR</font>'):format(P.name:upper(), P.toHex(C.high)) }, U.top)
 	local function topBtn(x, w, txt)
 		local b = P.round(P.btn({ Class = "TextButton", Size = UDim2.fromOffset(w, 28), Position = UDim2.new(1, x, 0, 8), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.94,
@@ -1124,8 +1137,9 @@ P.build = function()
 	U.toastPic = P.mk("ImageLabel", { Size = UDim2.fromOffset(38, 38), Position = UDim2.fromOffset(8, 8), BackgroundTransparency = 1, ZIndex = 31, Visible = false }, U.toast)
 	U.toastT = P.text({ Size = UDim2.new(1, -140, 0, 20), Position = UDim2.fromOffset(52, 8), Text = "", Font = Enum.Font.FredokaOne, TextSize = 15, ZIndex = 31, TextTruncate = Enum.TextTruncate.AtEnd }, U.toast)
 	U.toastS = P.text({ Size = UDim2.new(1, -140, 0, 16), Position = UDim2.fromOffset(52, 28), Text = "", RichText = true, TextSize = 11, TextColor3 = C.mut, ZIndex = 31, TextTruncate = Enum.TextTruncate.AtEnd }, U.toast)
-	U.toastJ = P.round(P.btn({ Class = "TextButton", Size = UDim2.fromOffset(76, 30), Position = UDim2.new(1, -84, 0.5, -15), BackgroundColor3 = C.join, Text = L("join"),
-		TextColor3 = P.ink(C.join), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 31 }, U.toast), 9)
+	U.toastJ = P.joinBtn(U.toast, C.join, L("join"), UDim2.new(1, -86, 0.5, -16))
+	for _, o in ipairs(U.toastJ.Parent:GetDescendants()) do if o:IsA("GuiObject") then o.ZIndex = 31 end end
+	U.toastJ.Parent.ZIndex = 31
 
 	-- minimised box: the radar letter and the countdown; tap to open again
 	U.mini = P.round(P.btn({ Class = "TextButton", Size = UDim2.fromOffset(66, 66), Position = UDim2.new(0, 14, 0.39, -66), BackgroundColor3 = C.bg, Text = "", Visible = false }, U.gui), 14)
@@ -1187,7 +1201,7 @@ P.paintCtl = function()
 		b.Font = on and Enum.Font.GothamBlack or Enum.Font.GothamBold
 	end
 	local r = P.set.rarity
-	U.rar.Text = r == "All" and P.L("all") .. " ▾" or r .. " ▾"
+	U.rar.Text = r == "All" and P.L("all") or r
 	U.rar.TextColor3 = r == "All" and C.tx or P.TIER[r]
 	local a = P.auto
 	local word = not P.keyed() and P.L("a_key") or a.on and (a.mode == "farm" and P.L("a_farm") or P.L("a_once")) or (a.mode == "farm" and P.L("a_wait") or P.L("a_off"))
@@ -1201,6 +1215,34 @@ P.paintAcc = function()
 	U.keyb.Text = a.access == "staff" and P.L("staff") or a.access == "key" and "★ " .. P.L("key") or P.L("key")
 	U.keyb.TextColor3 = P.keyed() and C.high or C.tx
 	P.paintCtl()
+end
+
+-- ------------------------------------------------------------------ shiny varieties (Golden / Silver / Diamond / Rainbow)
+P.RAINBOW = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 95, 109)), ColorSequenceKeypoint.new(0.2, Color3.fromRGB(255, 195, 113)),
+	ColorSequenceKeypoint.new(0.4, Color3.fromRGB(95, 255, 154)), ColorSequenceKeypoint.new(0.6, Color3.fromRGB(95, 200, 255)),
+	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(198, 95, 255)), ColorSequenceKeypoint.new(1, Color3.fromRGB(255, 95, 109)) })
+P.SHINE = { gold = Color3.fromRGB(255, 200, 70), silver = Color3.fromRGB(215, 222, 232), diamond = Color3.fromRGB(110, 210, 255) }
+P.shineOf = function(m)
+	m = tostring(m or ""):lower()
+	if m:find("rainbow") then return "rainbow" elseif m:find("gold") then return "gold" elseif m:find("diamond") then return "diamond" elseif m:find("silver") then return "silver" end
+	return nil
+end
+-- a tinted glass layer + a glare that sweeps across now and then (like sun on glass)
+P.shine = function(row, kind, i)
+	local tint = P.mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = P.SHINE[kind] or Color3.new(1, 1, 1), BackgroundTransparency = kind == "rainbow" and 0.8 or 0.84, BorderSizePixel = 0, ZIndex = 1 }, row)
+	if kind == "rainbow" then
+		tint.BackgroundColor3 = Color3.new(1, 1, 1)
+		local g = P.mk("UIGradient", { Color = P.RAINBOW }, tint)
+		P.tw(g, 5, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1)
+	else
+		P.mk("UIGradient", { Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0), NumberSequenceKeypoint.new(0.5, 0.6), NumberSequenceKeypoint.new(1, 0.1) }) }, tint)
+	end
+	P.mk("UIStroke", { Color = P.SHINE[kind] or Color3.new(1, 1, 1), Transparency = 0.6, Thickness = 1 }, tint)
+	local glare = P.mk("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0, BorderSizePixel = 0, ZIndex = 2 }, row)
+	local g = P.mk("UIGradient", { Rotation = 20, Offset = Vector2.new(-1.2, 0), Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.42, 1),
+		NumberSequenceKeypoint.new(0.49, 0.55), NumberSequenceKeypoint.new(0.5, 0.25), NumberSequenceKeypoint.new(0.51, 0.55), NumberSequenceKeypoint.new(0.58, 1), NumberSequenceKeypoint.new(1, 1) }) }, glare)
+	local tw = TweenService:Create(g, TweenInfo.new(1.6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, false, 1.8 + (i % 3) * 0.7), { Offset = Vector2.new(1.2, 0) })
+	tw:Play()
 end
 
 -- ------------------------------------------------------------------ the list
@@ -1243,6 +1285,9 @@ P.render = function()
 	local U, C, L = P.ui, P.C, P.L
 	if not U then return end
 	P.dirty = false
+	P.keepScroll = {}
+	for name, sf in pairs(P.rowBoxes or {}) do if sf.Parent then P.keepScroll[name] = sf.CanvasPosition end end
+	P.rowBoxes = {}
 	for _, ch in ipairs(U.list:GetChildren()) do if ch:IsA("GuiObject") then ch:Destroy() end end
 	P.agoLabels = {}
 	local gs, n = P.groups(), P.now()
@@ -1257,11 +1302,9 @@ P.render = function()
 	end
 	for gi, g in ipairs(gs) do
 		local tc = P.TIER[g.tier] or C.accent
-		local open = P.expanded[g.name]
-		local rows = {}
-		for i, r in ipairs(g.rows) do if open or i <= P.SHOW_ROWS then rows[#rows + 1] = r end end
-		local more = #g.rows > P.SHOW_ROWS
-		local h = 60 + #rows * 42 + (more and 30 or 0)
+		local rows, RH = g.rows, 48
+		local boxed = #rows > P.SHOW_ROWS   -- more rows than fit: they scroll inside the card (like the website)
+		local h = 60 + math.min(#rows, P.SHOW_ROWS) * RH
 		local card = P.round(P.mk("Frame", { Size = UDim2.new(1, 0, 0, h), BackgroundColor3 = C.card, LayoutOrder = gi, ClipsDescendants = true }, U.list), 12)
 		P.mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(C.card2, C.card) }, card)
 		P.line(card, C.line, 1, 0.05)
@@ -1279,44 +1322,65 @@ P.render = function()
 			Text = ('<font color="%s"><b>%s</b></font> · %d %s'):format(P.toHex(tc), g.tier, g.servers, g.servers == 1 and L("server") or L("servers")) }, head)
 		P.text({ Size = UDim2.fromOffset(84, 12), Position = UDim2.new(1, -94, 0, 12), Text = L("best"), TextSize = 9, Font = Enum.Font.GothamBlack, TextColor3 = C.mut, TextXAlignment = Enum.TextXAlignment.Right }, head)
 		P.text({ Size = UDim2.fromOffset(84, 24), Position = UDim2.new(1, -94, 0, 22), Text = P.money(g.top.value) .. "/s", Font = Enum.Font.FredokaOne, TextSize = 20, TextColor3 = C.green, TextXAlignment = Enum.TextXAlignment.Right }, head)
+		local holder
+		if boxed then
+			holder = P.mk("ScrollingFrame", { Size = UDim2.new(1, 0, 0, P.SHOW_ROWS * RH), Position = UDim2.fromOffset(0, 60), BackgroundTransparency = 1, BorderSizePixel = 0,
+				CanvasSize = UDim2.fromOffset(0, #rows * RH), ScrollBarThickness = 4, ScrollBarImageColor3 = C.line, ScrollingDirection = Enum.ScrollingDirection.Y,
+				ElasticBehavior = Enum.ElasticBehavior.Never }, card)
+			P.rowBoxes[g.name] = holder
+			if P.keepScroll[g.name] then holder.CanvasPosition = P.keepScroll[g.name] end
+		else
+			holder = P.mk("Frame", { Size = UDim2.new(1, 0, 0, #rows * RH), Position = UDim2.fromOffset(0, 60), BackgroundTransparency = 1 }, card)
+		end
 		for ri, e in ipairs(rows) do
 			local best = ri == 1 and (e.robbed or 0) == 0
 			local robbed = (e.robbed or 0) > 0
-			local row = P.mk("Frame", { Size = UDim2.new(1, 0, 0, 42), Position = UDim2.fromOffset(0, 60 + (ri - 1) * 42), BackgroundColor3 = C.high, BackgroundTransparency = best and 0.93 or 1, BorderSizePixel = 0 }, card)
+			local row = P.mk("Frame", { Size = UDim2.new(1, boxed and -6 or 0, 0, RH), Position = UDim2.fromOffset(0, (ri - 1) * RH), BackgroundColor3 = C.high,
+				BackgroundTransparency = best and 0.92 or 1, BorderSizePixel = 0, ClipsDescendants = true }, holder)
+			if best then P.mk("UIGradient", { Transparency = NumberSequence.new(0, 1) }, row) end
 			P.mk("Frame", { Size = UDim2.new(1, 0, 0, 1), BackgroundColor3 = Color3.new(1, 1, 1), BackgroundTransparency = 0.95, BorderSizePixel = 0 }, row)
+			local sh = P.shineOf(e.mutation)
+			if sh and not robbed then P.shine(row, sh, ri) end
 			local size = e.scale and ("X%.2f"):format(e.scale) or e.kg and (tostring(e.kg) .. " kg") or "—"
-			P.text({ Size = UDim2.fromOffset(70, 20), Position = UDim2.fromOffset(12, 4), Text = size, Font = Enum.Font.FredokaOne, TextSize = 17, TextColor3 = best and C.high or C.rx }, row)
-			local ago = P.text({ Size = UDim2.fromOffset(70, 12), Position = UDim2.fromOffset(12, 25), Text = "⏱ " .. P.dur(n - (e.found or n)), TextSize = 10, Font = Enum.Font.GothamMedium, TextColor3 = C.mut }, row)
+			local sc = sh == "gold" and Color3.fromRGB(255, 215, 106) or sh == "silver" and Color3.fromRGB(238, 242, 248) or sh == "diamond" and Color3.fromRGB(155, 230, 255) or (best and C.high or C.rx)
+			local sl = P.text({ Size = UDim2.fromOffset(70, 20), Position = UDim2.fromOffset(12, 6), Text = size, Font = Enum.Font.FredokaOne, TextSize = 18, TextColor3 = sc, ZIndex = 3 }, row)
+			if sh == "rainbow" and not robbed then
+				sl.TextColor3 = Color3.new(1, 1, 1)
+				local rg = P.mk("UIGradient", { Color = P.RAINBOW }, sl)
+				P.tw(rg, 3, { Offset = Vector2.new(1, 0) }, Enum.EasingStyle.Linear, Enum.EasingDirection.In, -1)
+			end
+			local ago = P.text({ Size = UDim2.fromOffset(70, 12), Position = UDim2.fromOffset(12, 28), Text = "⏱ " .. P.dur(n - (e.found or n)), TextSize = 10, Font = Enum.Font.GothamMedium, TextColor3 = C.mut, ZIndex = 3 }, row)
 			P.agoLabels[#P.agoLabels + 1] = { ago, e.found or n }
-			local chips = P.mk("Frame", { Size = UDim2.new(1, -176, 1, 0), Position = UDim2.fromOffset(84, 0), BackgroundTransparency = 1 }, row)
-			P.mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 4), Wraps = true }, chips)
-			local function tag(txt, bg, fg)
-				local t = P.round(P.text({ Size = UDim2.fromOffset(0, 18), AutomaticSize = Enum.AutomaticSize.X, Text = txt, TextSize = 10, Font = Enum.Font.GothamBlack, TextColor3 = fg or Color3.new(1, 1, 1),
-					BackgroundColor3 = bg, BackgroundTransparency = 0, TextXAlignment = Enum.TextXAlignment.Center }, chips), 6)
-				P.mk("UIPadding", { PaddingLeft = UDim.new(0, 6), PaddingRight = UDim.new(0, 6) }, t)
+			local chips = P.mk("Frame", { Size = UDim2.new(1, -182, 1, 0), Position = UDim2.fromOffset(86, 0), BackgroundTransparency = 1, ZIndex = 3 }, row)
+			P.mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, VerticalAlignment = Enum.VerticalAlignment.Center, Padding = UDim.new(0, 5), Wraps = true }, chips)
+			local function tag(txt, bg, fg, plain)
+				local t = P.round(P.text({ Size = UDim2.fromOffset(0, 19), AutomaticSize = Enum.AutomaticSize.X, Text = txt, TextSize = plain and 11 or 10, Font = plain and Enum.Font.GothamMedium or Enum.Font.GothamBlack,
+					TextColor3 = fg or Color3.new(1, 1, 1), BackgroundColor3 = bg or C.bg, BackgroundTransparency = plain and 1 or 0, TextXAlignment = Enum.TextXAlignment.Center, ZIndex = 3 }, chips), 6)
+				P.mk("UIPadding", { PaddingLeft = UDim.new(0, plain and 1 or 7), PaddingRight = UDim.new(0, plain and 1 or 7) }, t)
+				return t
 			end
 			tag(P.money(e.value) .. "/s", P.pill(e.value or 0))
 			for m in tostring(e.mutation or ""):gmatch("[^,]+") do
 				local nm, st = readMutation(m)
-				if nm then tag(nm:upper(), st.bg, st.fg) end
+				if nm then
+					local t = tag(nm:upper(), st.bg, st.fg)
+					if st.rainbow then t.BackgroundColor3 = Color3.new(1, 1, 1); P.mk("UIGradient", { Color = P.RAINBOW }, t) end
+				end
 			end
+			if e.scale and e.kg then tag(tostring(e.kg) .. " kg", nil, C.mut, true) end
 			if robbed then tag(L("robbed"), P.mix(C.accent, Color3.new(0, 0, 0), 0.2))
 			elseif n - (e.found or 0) < 20000 then tag(L("new"), Color3.fromRGB(22, 163, 74), Color3.fromRGB(234, 255, 240)) end
 			local here = e.jobId == game.JobId
-			local jc = best and C.joinTop or C.join
-			local jb = P.round(P.btn({ Class = "TextButton", Size = UDim2.fromOffset(78, 30), Position = UDim2.new(1, -88, 0.5, -15), BackgroundColor3 = here and C.box or jc,
-				Text = "▸ " .. (here and L("here") or L("join")), TextColor3 = here and C.mut or P.ink(jc), Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Center }, row), 9)
+			local jb, jhold = P.joinBtn(row, here and C.box or (best and C.joinTop or C.join), here and L("here") or L("join"), UDim2.new(1, -90, 0.5, -16))
+			for _, o in ipairs(jhold:GetDescendants()) do if o:IsA("GuiObject") then o.ZIndex = 3 end end
+			jhold.ZIndex = 3
+			if here then jb.TextColor3 = C.mut end
 			if robbed then
 				jb.BackgroundTransparency = 0.6; jb.TextTransparency = 0.5
 				for _, o in ipairs(row:GetDescendants()) do if o:IsA("TextLabel") then o.TextTransparency = 0.45 end end
 			elseif not here then
 				jb.MouseButton1Click:Connect(function() P.join(e, "game") end)
 			end
-		end
-		if more then
-			local mb = P.btn({ Class = "TextButton", Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -30), Text = open and L("less") or L("more", #g.rows - P.SHOW_ROWS),
-				TextSize = 11, TextColor3 = C.mut, TextXAlignment = Enum.TextXAlignment.Center }, card)
-			mb.MouseButton1Click:Connect(function() P.expanded[g.name] = not P.expanded[g.name] or nil; P.dirty = true end)
 		end
 	end
 end
