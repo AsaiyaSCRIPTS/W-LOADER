@@ -2934,7 +2934,8 @@ ACC.conv = function(e)
 	return {
 		id = tonumber(e.id), placeId = tostring(e.placeId or ""), jobId = e.jobId, egg = e.name, tier = e.tier,
 		value = tonumber(e.value) or 0, mutation = e.mutation, kg = tonumber(e.kg) and (ACC.short(tonumber(e.kg)) .. " kg") or "", players = "",
-		left = tonumber(e.ends) and math.max(0, e.ends - ACC.nowMs()) or nil, age = 0, wasRobbed = (tonumber(e.robbed) or 0) > 0,
+		left = tonumber(e.ends) and math.max(0, e.ends - ACC.nowMs()) or nil,
+		age = tonumber(e.found) and math.max(0, ACC.nowMs() - e.found) or 0,   -- how long ago the radar found it (survives re-running the script) wasRobbed = (tonumber(e.robbed) or 0) > 0,
 	}
 end
 -- who you are to the relay (free / key / owner), your time left and your limit
