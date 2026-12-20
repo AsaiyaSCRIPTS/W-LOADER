@@ -285,6 +285,15 @@ local env = (getgenv and getgenv()) or _G
 local function hopperRunning() return false end   -- (kept so nothing else breaks: there is no hopper check any more)
 if env.PV_BOT ~= nil then CONFIG.BOT = env.PV_BOT == true end
 
+-- TEST (Dec 20, 2026): bots run the test bot script from the PV-Bots repo (their scanner, reporting to our relay).
+-- getgenv().PV_BOT_SCRIPT = "current" keeps this script's own bot. If the test script can't be downloaded, this one runs.
+if CONFIG.BOT and env.PV_BOT_SCRIPT ~= "current" and not env.PV_TESTBOT_RUNNING then
+	local okS, src = pcall(function() return game:HttpGet("https://raw.githubusercontent.com/AsaiyaSCRIPTS/PV-Bots/refs/heads/main/Test-Bot.lua") end)
+	local f = okS and type(src) == "string" and type(loadstring) == "function" and loadstring(src)
+	if f then return f() end
+	warn("[PV Finder] could not load the test bot script: running the normal bot")
+end
+
 if env.EGG_HUB_RUNNING then return end
 env.EGG_HUB_RUNNING = true
 
@@ -643,6 +652,7 @@ local e = getgenv and getgenv() or _G
 e.PV_BOT = true
 e.PV_BOT_HOP = %s
 e.PV_BOT_LIGHT = %s
+e.PV_BOT_SCRIPT = %q
 for i = 1, 6 do
 	local ok, src = pcall(function() return game:HttpGet("%s") end)
 	if ok and type(src) == "string" then
@@ -652,7 +662,7 @@ for i = 1, 6 do
 	task.wait(math.min(5 * i, 20) + math.random(1, 4))
 end
 warn("[PV Finder BOT] could not download the script after 6 tries")
-]]):format(tostring(env.PV_BOT_HOP ~= false), tostring(env.PV_BOT_LIGHT ~= false), url))
+]]):format(tostring(env.PV_BOT_HOP ~= false), tostring(env.PV_BOT_LIGHT ~= false), tostring(env.PV_BOT_SCRIPT or ""), url))
 	end
 	-- try to get into one server. true = teleport is happening (this script ends with this server)
 	H.go = function(job)
@@ -2970,7 +2980,8 @@ ACC.conv = function(e)
 		id = tonumber(e.id), placeId = tostring(e.placeId or ""), jobId = e.jobId, egg = e.name, tier = e.tier,
 		value = tonumber(e.value) or 0, mutation = e.mutation, kg = tonumber(e.kg) and (ACC.short(tonumber(e.kg)) .. " kg") or "", players = "",
 		left = tonumber(e.ends) and math.max(0, e.ends - ACC.nowMs()) or nil,
-		age = tonumber(e.found) and math.max(0, ACC.nowMs() - e.found) or 0,   -- how long ago the radar found it (survives re-running the script) wasRobbed = (tonumber(e.robbed) or 0) > 0,
+		age = tonumber(e.found) and math.max(0, ACC.nowMs() - e.found) or 0,   -- how long ago the radar found it (survives re-running the script)
+	 wasRobbed = (tonumber(e.robbed) or 0) > 0,
 	}
 end
 -- who you are to the relay (free / key / owner), your time left and your limit
