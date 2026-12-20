@@ -751,6 +751,7 @@ I18N.T = {
 	en = {
 		minjoin = "MIN JOIN", autojoin = "AUTO JOIN", showmin = "SHOW MIN VALUE", rarity = "RARITY",
 		status = "STATUS", timeleft = "TIME LEFT", retry = "Retry", free = "Free", unlimited = "Unlimited",
+		yourturn = "YOUR FREE TURN", inline = "IN LINE", e_line = "In line for a free seat: #%d, about %s. Keep the script running.", e_lineO = "A free seat is opening for you...",
 		hint = "Tap SHOW MIN VALUE or RARITY to filter the list.",
 		e_checking = "Checking access...", e_offline = "Can't reach the server. Retrying...",
 		e_waiting = "Waiting for eggs...", e_nomatch = "No eggs match your filters",
@@ -775,6 +776,7 @@ I18N.T = {
 	es = {
 		minjoin = "MÍN. UNIRSE", autojoin = "AUTO UNIRSE", showmin = "VALOR MÍN.", rarity = "RAREZA",
 		status = "ESTADO", timeleft = "TIEMPO RESTANTE", retry = "Reintentar", free = "Gratis", unlimited = "Ilimitado",
+		yourturn = "TU TURNO GRATIS", inline = "EN LA COLA", e_line = "En la cola para un asiento gratis: #%d, unos %s. Deja el script abierto.", e_lineO = "Se está liberando un asiento para ti...",
 		hint = "Toca VALOR MÍN. o RAREZA para filtrar la lista.",
 		e_checking = "Comprobando acceso...", e_offline = "No se puede conectar al servidor. Reintentando...",
 		e_waiting = "Esperando huevos...", e_nomatch = "Ningún huevo coincide con tus filtros",
@@ -1509,6 +1511,18 @@ ACC.refreshStatus = function()
 		if lbl then lbl.Text = L("status") end
 		hubVal.Text = ACC.checking and "..." or L("retry")
 		hubVal.TextColor3 = C.white
+		return
+	end
+	local fs = ACC.session.free and ACC.session.fs
+	if fs and (fs.seat or tonumber(fs.pos)) then   -- v14 free system
+		if lbl then lbl.Text = fs.seat and L("yourturn") or L("inline") end
+		if fs.seat then
+			local left = math.max(0, math.ceil(((tonumber(fs.turnEnd) or 0) - ACC.nowMs()) / 1000))
+			hubVal.Text = (tonumber(fs.waiting) or 0) > 0 and (math.floor(left / 60) .. ":" .. string.format("%02d", left % 60)) or L("free")
+		else
+			hubVal.Text = "#" .. tostring(fs.pos)
+		end
+		hubVal.TextColor3 = ACC.connBad and C.ash or C.white
 		return
 	end
 	if ACC.session.free then
@@ -2617,11 +2631,32 @@ syncCards = function()
 	reorderCards()
 	emptyLabel.Visible = shown == 0
 	emptyLabel.Text = ACC.checking and L("e_checking")
+		or ACC.lineText()
 		or (not ACC.session) and L("e_offline")
 		or (#alerts == 0) and L("e_waiting") or L("e_nomatch")
 end
 env.EGG_HUB_SYNC = syncCards
 
+-- v14: waiting in line for a free seat -> what the empty list says (nil = not waiting)
+ACC.lineText = function()
+	local S = ACC.session
+	local fs = S and S.free and S.fs
+	if not (fs and not fs.seat and tonumber(fs.pos)) then return nil end
+	local w = (tonumber(fs.waitMs) or 0) / 1000 - (os.clock() - (S.fsAt or os.clock()))
+	if w <= 0 then return L("e_lineO") end
+	return string.format(L("e_line"), fs.pos, w < 60 and "1 min" or (math.ceil(w / 60) .. " min"))
+end
+task.spawn(function()   -- the turn / line countdowns
+	while not stopped do
+		task.wait(1)
+		local S = ACC.session
+		if S and S.free and S.fs then
+			pcall(ACC.refreshStatus)
+			local tx = ACC.lineText()
+			if tx and emptyLabel.Visible then emptyLabel.Text = tx end
+		end
+	end
+end)
 local function addAlert(a, skipSync)
 	if type(a) ~= "table" or not a.jobId then return end
 	if a.id and a.id > lastId then lastId = a.id end
@@ -2956,6 +2991,8 @@ ACC.applyStatus = function(st)
 	if tonumber(st.expiresAt) then S.expireClock = os.clock() + math.max(0, (st.expiresAt - ACC.nowMs()) / 1000) end
 	if type(st.name) == "string" and st.name ~= "" then S.name = st.name end
 	S.freeMax, S.delayMs, S.limit = tonumber(st.freeMax), tonumber(st.delayMs), tonumber(st.limit)
+	S.fs = (S.free and type(st.free) == "table" and st.free.on) and st.free or nil   -- v14: free seats (nil = system off)
+	S.fsAt = os.clock()
 	ACC.refreshStatus()
 	if wasFree ~= S.free then
 		if S.free and auto.pop then hidePopup(auto.pop) end   -- lost the key: close the auto join menu
