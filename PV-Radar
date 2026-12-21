@@ -445,6 +445,7 @@ local function startScanner()
 						k = weight(tostring(rec.AssetCategory), rec),
 						s = tonumber(rec.AssetScale) or nil,
 						z = zoneOf(cfg, rec, petName),
+						st = st,   -- "Dropped" on the ground: the radar skips it if it's an old cycle's egg
 					}
 				end
 			end
