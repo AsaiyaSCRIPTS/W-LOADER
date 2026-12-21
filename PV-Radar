@@ -1825,6 +1825,7 @@ local function refreshAutoUI(animate)
 		auto.ui.once.BackgroundColor3 = (auto.mode == "once") and C.select or C.card
 		auto.ui.farm.BackgroundColor3 = (auto.mode == "farm") and C.select or C.card
 	end
+	if ACC.tellAuto then ACC.tellAuto() end   -- the radar's VIP hold only waits for a VIP whose auto join is on
 end
 
 -- AUTO JOIN popup (same slide/fade animation as the other popups): pick a mode
@@ -3118,7 +3119,14 @@ local function handleMessage(raw)
 	end
 end
 
-ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId)) end
+-- auto join on (armed, or FARM waiting for the next cycle): the radar's VIP hold (Dec 21, 2026) only waits for a VIP whose auto join is on
+ACC.autoOn = function() return auto.keyed() and (auto.on or auto.mode == "farm") and true or false end
+ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0") end
+ACC.tellAuto = function()
+	local ws, v = ACC.ws, ACC.autoOn()
+	if not ws or ACC.ajSent == v then return end
+	if pcall(function() ws:Send(HttpService:JSONEncode({ aj = v })) end) then ACC.ajSent = v end
+end
 ACC.path = function() return FX.RADARS[FX.radar] or "/kinzaro" end
 -- one request to the radar (relay): returns status code, decoded body
 ACC.call = function(method, p, body, token)
@@ -3139,11 +3147,13 @@ local function runWebSocket(gen)
 	if not ok or not ws then return false end
 	setHub("LIVE", true)
 	wsLive = true
+	ACC.ws, ACC.ajSent = ws, ACC.autoOn()   -- the connect line already said it (aj=)
 	local closed = false
 	ws.OnMessage:Connect(function(raw) if gen == ACC.gen then handleMessage(raw) end end)
 	ws.OnClose:Connect(function() closed = true end)
 	while not closed and ACC.live(gen) do task.wait(0.5) end
 	if not closed then pcall(function() ws:Close() end) end
+	if ACC.ws == ws then ACC.ws = nil end
 	wsLive = false
 	if ACC.live(gen) then setHub("RECONNECT", false) end
 	return true
