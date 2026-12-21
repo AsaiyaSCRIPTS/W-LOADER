@@ -1703,7 +1703,7 @@ end, syncNow, function() syncNow(); saveSettings() end)
 local joinPop, setJoinSlider = makeSlider("sl_join", function(v)
 	auto.minValue = v
 	minJoinVal.Text = fmt(v)
-end, nil, saveSettings)
+end, nil, function() saveSettings() if ACC and ACC.tellAuto then ACC.tellAuto() end end)   -- the radar learns the new MIN JOIN
 
 -- ----------------------------------------------------------- RARITY dropdown
 -- one table (not many locals) so the script stays under Lua's 200-locals limit
@@ -3122,11 +3122,12 @@ end
 
 -- auto join on (armed, or FARM waiting for the next cycle): the radar's VIP hold (Dec 21, 2026) only waits for a VIP whose auto join is on
 ACC.autoOn = function() return auto.keyed() and (auto.on or auto.mode == "farm") and true or false end
-ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0") end
+ACC.mj = function() return math.max(0, math.floor(tonumber(auto.minValue) or 0)) end   -- MIN JOIN (the VIP hold uses it)
+ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj()) end
 ACC.tellAuto = function()
-	local ws, v = ACC.ws, ACC.autoOn()
-	if not ws or ACC.ajSent == v then return end
-	if pcall(function() ws:Send(HttpService:JSONEncode({ aj = v })) end) then ACC.ajSent = v end
+	local ws, v, mj = ACC.ws, ACC.autoOn(), ACC.mj()
+	if not ws or (ACC.ajSent == v and ACC.mjSent == mj) then return end
+	if pcall(function() ws:Send(HttpService:JSONEncode({ aj = v, mj = mj })) end) then ACC.ajSent, ACC.mjSent = v, mj end
 end
 ACC.path = function() return FX.RADARS[FX.radar] or "/kinzaro" end
 -- one request to the radar (relay): returns status code, decoded body
@@ -3148,7 +3149,7 @@ local function runWebSocket(gen)
 	if not ok or not ws then return false end
 	setHub("LIVE", true)
 	wsLive = true
-	ACC.ws, ACC.ajSent = ws, ACC.autoOn()   -- the connect line already said it (aj=)
+	ACC.ws, ACC.ajSent, ACC.mjSent = ws, ACC.autoOn(), ACC.mj()   -- the connect line already said it (aj=, mj=)
 	local closed = false
 	ws.OnMessage:Connect(function(raw) if gen == ACC.gen then handleMessage(raw) end end)
 	ws.OnClose:Connect(function() closed = true end)
