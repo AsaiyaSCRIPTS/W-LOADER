@@ -782,6 +782,7 @@ I18N.T = {
 		a_title = "AUTO JOIN", a_oncebtn = "JOIN ONCE", a_oncedesc = "Joins one egg, then turns off for good.",
 		a_farmbtn = "JOIN FARM", a_farmdesc = "Re-arms itself when the next cycle's S/E/D egg spawns.", a_offbtn = "TURN OFF",
 		delays = "DELAYS", d_title = "DELAYS", d_site = "DELAY SITE", d_vip = "DELAY VIP",
+		d_send = "SEND TO SITE", d_sending = "SENDING...", d_sent = "SENT %d", d_nothing = "NOTHING HELD", d_fail = "TRY AGAIN",
 		d_sitedesc = "Eggs at your DELAY MIN or more reach the sites this many seconds after your panel.",
 		d_min = "DELAY MIN / SEC", d_mindesc = "Only eggs worth this much or more get DELAY SITE. MIN JOIN no longer changes it.",
 		d_vipdesc = "After you join, the sites don't get that egg for this many seconds.",
@@ -811,6 +812,7 @@ I18N.T = {
 		a_title = "AUTO UNIRSE", a_oncebtn = "UNA VEZ", a_oncedesc = "Se une a un huevo y luego se apaga.",
 		a_farmbtn = "FARMEO", a_farmdesc = "Se vuelve a activar cuando sale el huevo S/E/D del siguiente ciclo.", a_offbtn = "APAGAR",
 		delays = "ESPERAS", d_title = "ESPERAS", d_site = "ESPERA SITIO", d_vip = "ESPERA VIP",
+		d_send = "ENVIAR AL SITIO", d_sending = "ENVIANDO...", d_sent = "ENVIADOS %d", d_nothing = "NADA RETENIDO", d_fail = "REINTENTA",
 		d_sitedesc = "Los huevos desde tu ESPERA MÍN llegan a los sitios estos segundos después que a tu panel.",
 		d_min = "ESPERA MÍN / SEG", d_mindesc = "Solo los huevos que valen esto o más tienen ESPERA SITIO. MIN JOIN ya no lo cambia.",
 		d_vipdesc = "Cuando entras, los sitios no reciben ese huevo durante estos segundos.",
@@ -1929,6 +1931,36 @@ do
 		Text = "", TextColor3 = C.ashLite, Font = Enum.Font.GothamBold, TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
 	}, frame), "d_title")
+	-- SEND TO SITE (Dec 22): every egg held back from the sites (DELAY SITE / DELAY VIP) goes to them now, with its server.
+	-- The sites can't show it as Robbed for the first 5 seconds (the relay does that part).
+	do
+		local btn = mk("TextButton", {
+			Size = UDim2.new(0, 132, 0, 24), Position = UDim2.new(1, -144, 0, 5), BackgroundColor3 = C.select,
+			Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 11, AutoButtonColor = true, ZIndex = 22,
+		}, frame)
+		corner(btn, 7)
+		stroke(btn, C.ashLite, 1)
+		local busy = false
+		local function idle() if not busy then btn.Text = L("d_send") end end
+		idle()
+		I18N.hooks[#I18N.hooks + 1] = idle   -- language switch
+		btn.MouseButton1Click:Connect(function()
+			if busy then return end
+			busy = true; btn.Text = L("d_sending")
+			task.spawn(function()
+				local code, d = nil, nil
+				if ACC and ACC.call and ACC.who then code, d = ACC.call("POST", "/pv/site/sendsite?" .. ACC.who(), {}, ACC.token) end
+				if code == 200 and d and d.ok then
+					local n = tonumber(d.sent) or 0
+					btn.Text = n > 0 and L("d_sent"):format(n) or L("d_nothing")
+				else
+					btn.Text = L("d_fail")
+				end
+				task.wait(2)
+				busy = false; idle()
+			end)
+		end)
+	end
 	-- one section: title + switch, seconds + slider, a line of help
 	local function section(y, titleKey, descKey, lo, hi, getOn, setOn, getSec, setSec)
 		local S = {}
