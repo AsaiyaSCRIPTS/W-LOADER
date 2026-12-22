@@ -6,16 +6,17 @@
 	* Shows the live list of eggs every PV Finder user is seeing, with Join buttons, MIN JOIN + AUTO JOIN,
 	  a SHOW MIN VALUE slider and a RARITY filter.
 	      free        : eggs worth up to $20B/s, 5 seconds late
-	      key         : tap STATUS and paste your radar key (Kinzaro_... / Impact_... / PV_...): every egg up to your limit, no delay
+	      key         : tap STATUS and paste your radar key (Kinzaro_... / Impact_... / PV_... / Test_...): every egg up to your limit, no delay
 
 	RUN:       loadstring(game:HttpGet("https://raw.githubusercontent.com/AsaiyaSCRIPTS/W-LOADER/refs/heads/main/PV-Radar"))()
 	BOT MODE (bot accounts, no window, only reports eggs; hops from server to server by itself):
 	           bots STAY in their server and keep reporting it until any bot finds an egg worth hunting (a Divine,
 	           a Secret worth Mutant Shark or more, an Eternal worth Gorilla King or more: the relay decides). Then
 	           they all hop, each to a different server, until that wave ends, and wait again.
-	           getgenv().PV_BOT = true
-	           getgenv().PV_BOT_HOP = false     -- optional: stay in one server instead of hopping
-	           getgenv().PV_BOT_LIGHT = false   -- optional: keep drawing the game (bots turn 3D off to save power)
+	           getgenv().Kinzaro_BOT = true
+	           getgenv().Kinzaro_BOT_HOP = false     -- optional: stay in one server instead of hopping
+	           getgenv().Kinzaro_BOT_LIGHT = false   -- optional: keep drawing the game (bots turn 3D off to save power)
+	           (the old names PV_BOT / PV_BOT_HOP / PV_BOT_LIGHT still work)
 	           loadstring(game:HttpGet("https://raw.githubusercontent.com/AsaiyaSCRIPTS/W-LOADER/refs/heads/main/PV-Radar"))()
 ]]
 
@@ -25,7 +26,7 @@ local CONFIG = {
 	HUB_WS     = "wss://relay.worst.homes",
 	HUB_HTTP   = "https://relay.worst.homes",
 
-	-- BOT MODE: true = no window, the account only scans its server and reports eggs (or getgenv().PV_BOT = true)
+	-- BOT MODE: true = no window, the account only scans its server and reports eggs (or getgenv().Kinzaro_BOT = true)
 	BOT        = false,
 	SCAN_EVERY   = 2,    -- seconds between scans of your server
 	REPORT_EVERY = 20,   -- send the list again after this long even when nothing changed
@@ -257,6 +258,14 @@ end
 -- Only what the window itself needs: the local player. The game-loaded and character
 -- waits are optional now (see CONFIG), because the window and the data feed do not
 -- need the game world at all.
+-- Dec 22, 2026: the bot switch is getgenv().Kinzaro_BOT (the bots are Kinzaro's). Copied to the old PV_BOT names, which
+-- the rest of this script, the PV-Bots script and bots already running use (PV_BOT on its own still works).
+do
+	local g = (getgenv and getgenv()) or _G
+	for _, s in ipairs({ "", "_HOP", "_LIGHT", "_SCRIPT" }) do
+		if g["Kinzaro_BOT" .. s] ~= nil then g["PV_BOT" .. s] = g["Kinzaro_BOT" .. s] end
+	end
+end
 if CONFIG.WAIT_FOR_GAME and not game:IsLoaded() then game.Loaded:Wait() end
 do
 	local P = game:GetService("Players")
@@ -1133,11 +1142,11 @@ local C = {
 }
 
 -- the radar this window belongs to (picked by the saved key; Kinzaro when there is none)
-FX.RADARS = { kinzaro = "/kinzaro", impact = "/impact", pv = "/pvradar" }
+FX.RADARS = { kinzaro = "/kinzaro", impact = "/impact", pv = "/pvradar", test = "/test" }
 FX.ACC_FILE = "PVRadar_account.json"
 FX.radarFor = function(k)
 	k = tostring(k or ""):lower()
-	if k:sub(1, 7) == "kinzaro" then return "kinzaro" elseif k:sub(1, 6) == "impact" then return "impact" elseif k:sub(1, 2) == "pv" then return "pv" end
+	if k:sub(1, 7) == "kinzaro" then return "kinzaro" elseif k:sub(1, 6) == "impact" then return "impact" elseif k:sub(1, 2) == "pv" then return "pv" elseif k:sub(1, 5) == "test_" then return "test" end
 	return nil
 end
 FX.readAcc = function()
