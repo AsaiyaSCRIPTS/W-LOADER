@@ -2060,14 +2060,16 @@ local function styleExpired(e)
 end
 
 -- ROBBED: the egg was taken (or hatched) before its cycle ended. The card stays, with a red "Robbed" button.
+-- The VIP can still press it (Roblox crashed on a hop / rejoin, and the radar already says Robbed).
 local function styleRobbed(e)
 	e.robbed = true
 	e.join.Text = L("robbed")
 	e.join.BackgroundColor3 = C.track
 	e.join.TextColor3 = Color3.fromRGB(255, 70, 70)
 	e.join.TextSize = 14
-	e.join.AutoButtonColor = false
-	e.join.Active = false
+	local vip = ACC.isVip == true
+	e.join.AutoButtonColor = vip
+	e.join.Active = vip
 end
 
 local function passes(a)
@@ -2523,7 +2525,7 @@ local function makeCard(a, delay)
 		join.TextColor3 = C.white
 	end
 	join.MouseButton1Click:Connect(function()
-		if isExpired(a) or a.robbed then return end
+		if isExpired(a) or (a.robbed and ACC.isVip ~= true) then return end   -- the VIP may still join a robbed one
 		joinServer(a)
 	end)
 
