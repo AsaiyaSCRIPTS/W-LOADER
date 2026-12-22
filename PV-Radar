@@ -772,6 +772,7 @@ I18N.T = {
 		a_keyonly = "KEY ONLY", a_whitelist = "WHITELIST", a_farm = "FARM", a_once = "ONCE", a_wait = "WAIT", a_off = "OFF",
 		a_title = "AUTO JOIN", a_oncebtn = "JOIN ONCE", a_oncedesc = "Joins one egg, then turns off for good.",
 		a_farmbtn = "JOIN FARM", a_farmdesc = "Re-arms itself when the next cycle's S/E/D egg spawns.", a_offbtn = "TURN OFF",
+		a_delay = "DELAY MODE", a_delaydesc = "On: eggs at your MIN JOIN or more wait 8s for you first.",
 		join = "Join", robbed = "Robbed", ago_s = "%ds ago", ago_m = "%dm ago",
 		b_verifying = "Verifying", b_verified = "Verified!", b_hello = "Hello <b>%s</b>", b_welcomeback = "Welcome back",
 		b_ended = "Key ended",
@@ -797,6 +798,7 @@ I18N.T = {
 		a_keyonly = "SOLO KEY", a_whitelist = "WHITELIST", a_farm = "FARMEO", a_once = "UNA VEZ", a_wait = "ESPERA", a_off = "NO",
 		a_title = "AUTO UNIRSE", a_oncebtn = "UNA VEZ", a_oncedesc = "Se une a un huevo y luego se apaga.",
 		a_farmbtn = "FARMEO", a_farmdesc = "Se vuelve a activar cuando sale el huevo S/E/D del siguiente ciclo.", a_offbtn = "APAGAR",
+		a_delay = "MODO ESPERA", a_delaydesc = "Activo: los huevos desde tu MIN JOIN te esperan 8s primero.",
 		join = "Unirse", robbed = "Robado", ago_s = "hace %ds", ago_m = "hace %dm",
 		b_verifying = "Verificando", b_verified = "¡Verificado!", b_hello = "Hola <b>%s</b>", b_welcomeback = "Bienvenido de nuevo",
 		b_ended = "Tu key terminó",
@@ -1024,7 +1026,7 @@ local cards    = {}     -- [alert] = { wrap=, card=, sub=, items= }
 -- auto join.  on = armed (will join the next egg).  mode = nil | "once" | "farm".
 -- farm + not on = WAITING for the next cycle's Secret/Eternal/Divine egg.
 -- farmCycle = cycle number of the egg we last joined for (a new cycle must be LATER than this).
-local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil }
+local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true }   -- delay: DELAY MODE (the VIP's 8 s hold)
 -- cycle number of an alert, on the relay's clock when it has one (this device's clock can be off)
 auto.cycleOf = function(a)
 	if a.cyc then return a.cyc end
@@ -1058,7 +1060,7 @@ local SETTINGS_FILE = "PVFinder_settings.json"
 
 local function saveSettings()
 	if type(writefile) ~= "function" then return end
-	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
+	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
 end
 
 local function loadSettings()
@@ -1078,6 +1080,7 @@ local function loadSettings()
 		auto.mode = (t.autoMode == "once" or t.autoMode == "farm") and t.autoMode or (auto.on and "once" or nil)
 		auto.farmCycle = tonumber(t.farmCycle)
 		auto.minValue = tonumber(t.autoMin) or 0
+		auto.delay = t.delayMode ~= false
 		filters.minValue = tonumber(t.showMin) or 0
 		if type(t.rarity) == "string" then filters.rarity = t.rarity end
 		if t.sort == "value" or t.sort == "newest" then filters.sort = t.sort end
@@ -1864,13 +1867,57 @@ do
 	end
 	local onceBtn = modeButton(0,   "a_oncebtn", "a_oncedesc")
 	local farmBtn = modeButton(0.5, "a_farmbtn", "a_farmdesc")
+	-- DELAY MODE (only the VIP sees it): its own switch, works together with ONCE / FARM
+	local delayBtn = mk("TextButton", {
+		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.new(0, 12, 0, 124), BackgroundColor3 = C.card,
+		Text = "", AutoButtonColor = false, Visible = false, ZIndex = 21,
+	}, frame)
+	corner(delayBtn, 7)
+	I18N.bind(mk("TextLabel", {
+		Size = UDim2.new(1, -70, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1,
+		Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22,
+	}, delayBtn), "a_delay")
+	local track = mk("Frame", { Size = UDim2.new(0, 38, 0, 20), Position = UDim2.new(1, -48, 0.5, -10), BackgroundColor3 = C.box, ZIndex = 22 }, delayBtn)
+	corner(track, 10)
+	local knob = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), Position = UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = C.ash, ZIndex = 23 }, track)
+	corner(knob, 8)
+	local delayDesc = I18N.bind(mk("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 16), Position = UDim2.new(0, 12, 0, 156), BackgroundTransparency = 1, Visible = false,
+		Text = "", TextColor3 = C.light, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
+	}, frame), "a_delaydesc")
 	local offBtn = mk("TextButton", {
 		Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, 124), BackgroundColor3 = C.card,
 		Text = L("a_offbtn"), TextColor3 = C.ashLite, Font = Enum.Font.GothamBlack, TextSize = 13, ZIndex = 21,
 	}, frame)
 	corner(offBtn, 7)
-	auto.ui = { once = onceBtn, farm = farmBtn, off = offBtn, frame = frame }
+	auto.ui = { once = onceBtn, farm = farmBtn, off = offBtn, frame = frame, delay = delayBtn, track = track, knob = knob, delayDesc = delayDesc }
+	-- the switch's look (on = highlighted track, knob right)
+	auto.drawDelay = function(animate)
+		local on = auto.delay
+		local tp = { BackgroundColor3 = on and C.light or C.box }
+		local kp = { Position = on and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = on and C.white or C.ash }
+		if animate then tween(track, 0.18, tp); tween(knob, 0.18, kp)
+		else track.BackgroundColor3 = tp.BackgroundColor3; knob.Position = kp.Position; knob.BackgroundColor3 = kp.BackgroundColor3 end
+		delayBtn.BackgroundColor3 = on and C.select or C.card
+	end
+	-- the VIP gets the DELAY MODE row (the popup grows to fit it)
+	auto.layout = function()
+		local vip = ACC and ACC.isVip == true
+		delayBtn.Visible, delayDesc.Visible = vip, vip
+		offBtn.Position = UDim2.new(0, 12, 0, vip and 178 or 124)
+		frame.Size = UDim2.new(1, -16, 0, vip and 212 or 158)
+		auto.drawDelay(false)
+	end
+	delayBtn.MouseButton1Click:Connect(function()
+		auto.delay = not auto.delay
+		auto.drawDelay(true)
+		saveSettings()
+		if ACC and ACC.tellAuto then ACC.tellAuto() end
+	end)
 	auto.pop.items = collect(frame)
+	auto.layout()
 
 	local function pick(mode)
 		if mode then
@@ -2035,7 +2082,7 @@ local function joinServer(a)
 	local reloadUrl = (CONFIG.SCRIPT_URL ~= "" and CONFIG.SCRIPT_URL) or (type(env.EGG_SCRIPT_URL) == "string" and env.EGG_SCRIPT_URL) or ""
 	if q and reloadUrl ~= "" then
 		local tjson = HttpService:JSONEncode({ egg = a.egg, jobId = a.jobId, tier = a.tier })
-		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
 		pcall(q, ('getgenv().EGG_SCRIPT_URL="%s"; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_TARGET=game:GetService("HttpService"):JSONDecode([==[%s]==]); getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(reloadUrl, tjson, sjson, reloadUrl))
 	end
 
@@ -3101,6 +3148,7 @@ local function handleMessage(raw)
 		for _, id in ipairs(d.ids) do gone[tonumber(id)] = true end
 		for _, a in ipairs(alerts) do if a.id and gone[a.id] then ACC.markRobbed(a) end end
 	elseif d.type == "sync" and type(d.eggs) == "table" then
+		ACC.setVip(d.vip)
 		if tonumber(d.now) then ACC.skew = d.now - DateTime.now().UnixTimestampMillis end
 		ACC.syncList(d.eggs, false)
 	elseif d.type == "egg" then
@@ -3123,11 +3171,16 @@ end
 -- auto join on (armed, or FARM waiting for the next cycle): the radar's VIP hold (Dec 21, 2026) only waits for a VIP whose auto join is on
 ACC.autoOn = function() return auto.keyed() and (auto.on or auto.mode == "farm") and true or false end
 ACC.mj = function() return math.max(0, math.floor(tonumber(auto.minValue) or 0)) end   -- MIN JOIN (the VIP hold uses it)
-ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj()) end
+ACC.dm = function() return auto.delay ~= false end   -- DELAY MODE (the VIP hold only runs while it is on)
+ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f&dm=%s"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj(), ACC.dm() and "1" or "0") end
 ACC.tellAuto = function()
-	local ws, v, mj = ACC.ws, ACC.autoOn(), ACC.mj()
-	if not ws or (ACC.ajSent == v and ACC.mjSent == mj) then return end
-	if pcall(function() ws:Send(HttpService:JSONEncode({ aj = v, mj = mj })) end) then ACC.ajSent, ACC.mjSent = v, mj end
+	local ws, v, mj, dm = ACC.ws, ACC.autoOn(), ACC.mj(), ACC.dm()
+	if not ws or (ACC.ajSent == v and ACC.mjSent == mj and ACC.dmSent == dm) then return end
+	if pcall(function() ws:Send(HttpService:JSONEncode({ aj = v, mj = mj, dm = dm })) end) then ACC.ajSent, ACC.mjSent, ACC.dmSent = v, mj, dm end
+end
+ACC.setVip = function(v)   -- the radar says this player is the VIP: show DELAY MODE
+	v = v == true
+	if ACC.isVip ~= v then ACC.isVip = v; if auto.layout then auto.layout() end end
 end
 ACC.path = function() return FX.RADARS[FX.radar] or "/kinzaro" end
 -- one request to the radar (relay): returns status code, decoded body
@@ -3149,7 +3202,7 @@ local function runWebSocket(gen)
 	if not ok or not ws then return false end
 	setHub("LIVE", true)
 	wsLive = true
-	ACC.ws, ACC.ajSent, ACC.mjSent = ws, ACC.autoOn(), ACC.mj()   -- the connect line already said it (aj=, mj=)
+	ACC.ws, ACC.ajSent, ACC.mjSent, ACC.dmSent = ws, ACC.autoOn(), ACC.mj(), ACC.dm()   -- the connect line already said it (aj=, mj=, dm=)
 	local closed = false
 	ws.OnMessage:Connect(function(raw) if gen == ACC.gen then handleMessage(raw) end end)
 	ws.OnClose:Connect(function() closed = true end)
@@ -3165,6 +3218,7 @@ end
 ACC.fetch = function()
 	local code, d = ACC.call("GET", "/pv/site/list?" .. ACC.who(), nil, ACC.token)
 	if code ~= 200 or not (d and d.ok) then return nil end
+	ACC.setVip(d.vip)
 	if tonumber(d.now) then ACC.skew = d.now - DateTime.now().UnixTimestampMillis end
 	if type(d.go) == "table" then local g = d.go; task.defer(function() ACC.go(g) end) end   -- the owner's Window picked an egg for us
 	return d
