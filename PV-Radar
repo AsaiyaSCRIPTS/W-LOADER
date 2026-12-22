@@ -16,6 +16,7 @@
 	           getgenv().Kinzaro_BOT = true
 	           getgenv().Kinzaro_BOT_HOP = false     -- optional: stay in one server instead of hopping
 	           getgenv().Kinzaro_BOT_LIGHT = false   -- optional: keep drawing the game (bots turn 3D off to save power)
+	           getgenv().Kinzaro_RADAR = "kinzaro"   -- optional: which radar this bot works for: "kinzaro", "eggbs" or "none" (Neutral)
 	           (the old names PV_BOT / PV_BOT_HOP / PV_BOT_LIGHT still work)
 	           loadstring(game:HttpGet("https://raw.githubusercontent.com/AsaiyaSCRIPTS/W-LOADER/refs/heads/main/PV-Radar"))()
 ]]
@@ -701,6 +702,11 @@ warn("[PV Finder BOT] could not download the script after 6 tries")
 	H.run = function()
 		H.light()
 		if not H.token(false) then H.say("could not sign up with the relay: staying in this server") return stay() end
+		-- the radar this phone picked in Impact - Tools One Trick (Kinzaro / BS / None): the relay puts the bot there
+		if not H.radarSent and type(env.Kinzaro_RADAR) == "string" and env.Kinzaro_RADAR ~= "" then
+			local c = H.api("/pv/bot/radar", { radar = env.Kinzaro_RADAR })
+			if c == 200 then H.radarSent = true end
+		end
 		-- 1) this server: scan it unless another bot or a player already covers it
 		local code, d = H.api("/pv/hop/start", { placeId = tostring(game.PlaceId), jobId = game.JobId })
 		if code == 200 and d and d.scan then H.scan()
