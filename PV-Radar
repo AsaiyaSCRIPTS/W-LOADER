@@ -772,7 +772,9 @@ I18N.T = {
 		a_keyonly = "KEY ONLY", a_whitelist = "WHITELIST", a_farm = "FARM", a_once = "ONCE", a_wait = "WAIT", a_off = "OFF",
 		a_title = "AUTO JOIN", a_oncebtn = "JOIN ONCE", a_oncedesc = "Joins one egg, then turns off for good.",
 		a_farmbtn = "JOIN FARM", a_farmdesc = "Re-arms itself when the next cycle's S/E/D egg spawns.", a_offbtn = "TURN OFF",
-		a_delay = "DELAY MODE", a_delaydesc = "On: eggs at your MIN JOIN or more wait 8s for you first.",
+		delays = "DELAYS", d_title = "DELAYS", d_site = "DELAY SITE", d_vip = "DELAY VIP",
+		d_sitedesc = "Eggs at your MIN JOIN or more reach the sites this many seconds after your panel.",
+		d_vipdesc = "After you join, the sites don't get that egg for this many seconds.",
 		join = "Join", robbed = "Robbed", ago_s = "%ds ago", ago_m = "%dm ago",
 		b_verifying = "Verifying", b_verified = "Verified!", b_hello = "Hello <b>%s</b>", b_welcomeback = "Welcome back",
 		b_ended = "Key ended",
@@ -798,7 +800,9 @@ I18N.T = {
 		a_keyonly = "SOLO KEY", a_whitelist = "WHITELIST", a_farm = "FARMEO", a_once = "UNA VEZ", a_wait = "ESPERA", a_off = "NO",
 		a_title = "AUTO UNIRSE", a_oncebtn = "UNA VEZ", a_oncedesc = "Se une a un huevo y luego se apaga.",
 		a_farmbtn = "FARMEO", a_farmdesc = "Se vuelve a activar cuando sale el huevo S/E/D del siguiente ciclo.", a_offbtn = "APAGAR",
-		a_delay = "MODO ESPERA", a_delaydesc = "Activo: los huevos desde tu MIN JOIN te esperan 8s primero.",
+		delays = "ESPERAS", d_title = "ESPERAS", d_site = "ESPERA SITIO", d_vip = "ESPERA VIP",
+		d_sitedesc = "Los huevos desde tu MIN JOIN llegan a los sitios estos segundos después que a tu panel.",
+		d_vipdesc = "Cuando entras, los sitios no reciben ese huevo durante estos segundos.",
 		join = "Unirse", robbed = "Robado", ago_s = "hace %ds", ago_m = "hace %dm",
 		b_verifying = "Verificando", b_verified = "¡Verificado!", b_hello = "Hola <b>%s</b>", b_welcomeback = "Bienvenido de nuevo",
 		b_ended = "Tu key terminó",
@@ -1026,7 +1030,7 @@ local cards    = {}     -- [alert] = { wrap=, card=, sub=, items= }
 -- auto join.  on = armed (will join the next egg).  mode = nil | "once" | "farm".
 -- farm + not on = WAITING for the next cycle's Secret/Eternal/Divine egg.
 -- farmCycle = cycle number of the egg we last joined for (a new cycle must be LATER than this).
-local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true }   -- delay: DELAY MODE (the VIP's 8 s hold)
+local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true, delaySec = 8, vipDelay = true, vipSec = 30 }   -- the VIP's DELAYS box
 -- cycle number of an alert, on the relay's clock when it has one (this device's clock can be off)
 auto.cycleOf = function(a)
 	if a.cyc then return a.cyc end
@@ -1060,7 +1064,7 @@ local SETTINGS_FILE = "PVFinder_settings.json"
 
 local function saveSettings()
 	if type(writefile) ~= "function" then return end
-	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
+	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
 end
 
 local function loadSettings()
@@ -1081,6 +1085,9 @@ local function loadSettings()
 		auto.farmCycle = tonumber(t.farmCycle)
 		auto.minValue = tonumber(t.autoMin) or 0
 		auto.delay = t.delayMode ~= false
+		auto.delaySec = math.clamp(tonumber(t.delaySec) or 8, 1, 30)
+		auto.vipDelay = t.vipDelay ~= false
+		auto.vipSec = math.clamp(tonumber(t.vipSec) or 30, 5, 120)
 		filters.minValue = tonumber(t.showMin) or 0
 		if type(t.rarity) == "string" then filters.rarity = t.rarity end
 		if t.sort == "value" or t.sort == "newest" then filters.sort = t.sort end
@@ -1492,7 +1499,10 @@ local function statBox(parent, cols, order, key)
 end
 
 local minJoinVal         = statBox(autoRow, 2, 1, "minjoin")
-local autoVal, autoBox   = statBox(autoRow, 2, 2, "autojoin")
+local autoVal, autoBox   = statBox(autoRow, 2, 3, "autojoin")
+auto.dVal, auto.dBox = statBox(autoRow, 2, 2, "delays")   -- DELAYS (only the VIP sees it, between MIN JOIN and AUTO JOIN)
+auto.dBox.Visible = false
+auto.mjBox, auto.ajBox = minJoinVal.Parent, autoBox
 local minVal             = statBox(statRow, 3, 1, "showmin")
 local rarityVal          = statBox(statRow, 3, 2, "rarity")
 local hubVal, hubBox = statBox(statRow, 3, 3, "status")
@@ -1867,57 +1877,13 @@ do
 	end
 	local onceBtn = modeButton(0,   "a_oncebtn", "a_oncedesc")
 	local farmBtn = modeButton(0.5, "a_farmbtn", "a_farmdesc")
-	-- DELAY MODE (only the VIP sees it): its own switch, works together with ONCE / FARM
-	local delayBtn = mk("TextButton", {
-		Size = UDim2.new(1, -24, 0, 30), Position = UDim2.new(0, 12, 0, 124), BackgroundColor3 = C.card,
-		Text = "", AutoButtonColor = false, Visible = false, ZIndex = 21,
-	}, frame)
-	corner(delayBtn, 7)
-	I18N.bind(mk("TextLabel", {
-		Size = UDim2.new(1, -70, 1, 0), Position = UDim2.new(0, 12, 0, 0), BackgroundTransparency = 1,
-		Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 13,
-		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22,
-	}, delayBtn), "a_delay")
-	local track = mk("Frame", { Size = UDim2.new(0, 38, 0, 20), Position = UDim2.new(1, -48, 0.5, -10), BackgroundColor3 = C.box, ZIndex = 22 }, delayBtn)
-	corner(track, 10)
-	local knob = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), Position = UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = C.ash, ZIndex = 23 }, track)
-	corner(knob, 8)
-	local delayDesc = I18N.bind(mk("TextLabel", {
-		Size = UDim2.new(1, -24, 0, 16), Position = UDim2.new(0, 12, 0, 156), BackgroundTransparency = 1, Visible = false,
-		Text = "", TextColor3 = C.light, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true,
-		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
-	}, frame), "a_delaydesc")
 	local offBtn = mk("TextButton", {
 		Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, 124), BackgroundColor3 = C.card,
 		Text = L("a_offbtn"), TextColor3 = C.ashLite, Font = Enum.Font.GothamBlack, TextSize = 13, ZIndex = 21,
 	}, frame)
 	corner(offBtn, 7)
-	auto.ui = { once = onceBtn, farm = farmBtn, off = offBtn, frame = frame, delay = delayBtn, track = track, knob = knob, delayDesc = delayDesc }
-	-- the switch's look (on = highlighted track, knob right)
-	auto.drawDelay = function(animate)
-		local on = auto.delay
-		local tp = { BackgroundColor3 = on and C.light or C.box }
-		local kp = { Position = on and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = on and C.white or C.ash }
-		if animate then tween(track, 0.18, tp); tween(knob, 0.18, kp)
-		else track.BackgroundColor3 = tp.BackgroundColor3; knob.Position = kp.Position; knob.BackgroundColor3 = kp.BackgroundColor3 end
-		delayBtn.BackgroundColor3 = on and C.select or C.card
-	end
-	-- the VIP gets the DELAY MODE row (the popup grows to fit it)
-	auto.layout = function()
-		local vip = ACC and ACC.isVip == true
-		delayBtn.Visible, delayDesc.Visible = vip, vip
-		offBtn.Position = UDim2.new(0, 12, 0, vip and 178 or 124)
-		frame.Size = UDim2.new(1, -16, 0, vip and 212 or 158)
-		auto.drawDelay(false)
-	end
-	delayBtn.MouseButton1Click:Connect(function()
-		auto.delay = not auto.delay
-		auto.drawDelay(true)
-		saveSettings()
-		if ACC and ACC.tellAuto then ACC.tellAuto() end
-	end)
+	auto.ui = { once = onceBtn, farm = farmBtn, off = offBtn, frame = frame }
 	auto.pop.items = collect(frame)
-	auto.layout()
 
 	local function pick(mode)
 		if mode then
@@ -1934,6 +1900,117 @@ do
 	farmBtn.MouseButton1Click:Connect(function() pick("farm") end)
 	offBtn.MouseButton1Click:Connect(function() pick(nil) end)
 end
+-- DELAYS popup (the VIP only): DELAY SITE = the hold before the sites get a big egg, DELAY VIP = how long the
+-- sites wait after you join it. Each has a switch and a seconds slider. Auto join is not needed for either.
+do
+	local D = {}
+	auto.dPop = D
+	local frame = mk("Frame", {
+		Size = UDim2.new(1, -16, 0, 222), Position = UDim2.new(0, 8, 0, POPUP_Y), BackgroundColor3 = C.popup,
+		Visible = false, ZIndex = 20,
+	}, body)
+	corner(frame, 10)
+	stroke(frame, C.ash, 2)
+	D.pop = { frame = frame, pos = UDim2.new(0, 8, 0, POPUP_Y) }
+	I18N.bind(mk("TextLabel", {
+		Size = UDim2.new(1, -24, 0, 18), Position = UDim2.new(0, 12, 0, 8), BackgroundTransparency = 1,
+		Text = "", TextColor3 = C.ashLite, Font = Enum.Font.GothamBold, TextSize = 13,
+		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
+	}, frame), "d_title")
+	-- one section: title + switch, seconds + slider, a line of help
+	local function section(y, titleKey, descKey, lo, hi, getOn, setOn, getSec, setSec)
+		local S = {}
+		local head = mk("TextButton", {
+			Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, y), BackgroundColor3 = C.card,
+			Text = "", AutoButtonColor = false, ZIndex = 21,
+		}, frame)
+		corner(head, 7)
+		I18N.bind(mk("TextLabel", {
+			Size = UDim2.new(1, -110, 1, 0), Position = UDim2.new(0, 10, 0, 0), BackgroundTransparency = 1,
+			Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 13,
+			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 22,
+		}, head), titleKey)
+		S.num = mk("TextLabel", {
+			Size = UDim2.new(0, 50, 1, 0), Position = UDim2.new(1, -100, 0, 0), BackgroundTransparency = 1,
+			Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 22,
+		}, head)
+		S.track = mk("Frame", { Size = UDim2.new(0, 38, 0, 20), Position = UDim2.new(1, -46, 0.5, -10), BackgroundColor3 = C.box, ZIndex = 22 }, head)
+		corner(S.track, 10)
+		S.knob = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), Position = UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = C.ash, ZIndex = 23 }, S.track)
+		corner(S.knob, 8)
+		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 22), Position = UDim2.new(0, 18, 0, y + 32), BackgroundTransparency = 1, ZIndex = 21 }, frame)
+		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0.5, -3), BackgroundColor3 = C.track, ZIndex = 21 }, area)
+		corner(bar, 3)
+		S.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite, ZIndex = 22 }, bar)
+		corner(S.fill, 3)
+		S.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), BackgroundColor3 = C.white, ZIndex = 23 }, area)
+		corner(S.dot, 9)
+		I18N.bind(mk("TextLabel", {
+			Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, y + 56), BackgroundTransparency = 1,
+			Text = "", TextColor3 = C.light, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 21,
+		}, frame), descKey)
+		S.draw = function(animate)
+			local on, sec = getOn(), getSec()
+			local k = (sec - lo) / (hi - lo)
+			S.num.Text = sec .. "s"
+			S.num.TextColor3 = on and C.white or C.ash
+			S.fill.Size = UDim2.new(k, 0, 1, 0); S.dot.Position = UDim2.new(k, 0, 0.5, 0)
+			S.fill.BackgroundColor3 = on and C.ashLite or C.ash
+			local tp = { BackgroundColor3 = on and C.light or C.box }
+			local kp = { Position = on and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = on and C.white or C.ash }
+			if animate then tween(S.track, 0.18, tp); tween(S.knob, 0.18, kp)
+			else S.track.BackgroundColor3 = tp.BackgroundColor3; S.knob.Position = kp.Position; S.knob.BackgroundColor3 = kp.BackgroundColor3 end
+			head.BackgroundColor3 = on and C.select or C.card
+		end
+		local function changed() saveSettings(); auto.drawDelays(); if ACC and ACC.tellAuto then ACC.tellAuto() end end
+		head.MouseButton1Click:Connect(function() setOn(not getOn()); S.draw(true); changed() end)
+		local dragging = false
+		local function fromX(x)
+			local w = area.AbsoluteSize.X; if w <= 0 then return end
+			local k = math.clamp((x - area.AbsolutePosition.X) / w, 0, 1)
+			setSec(math.floor(lo + k * (hi - lo) + 0.5)); S.draw(false)
+		end
+		area.InputBegan:Connect(function(i)
+			if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = true; fromX(i.Position.X) end
+		end)
+		UIS.InputChanged:Connect(function(i)
+			if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then fromX(i.Position.X) end
+		end)
+		UIS.InputEnded:Connect(function(i)
+			if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then dragging = false; changed() end
+		end)
+		return S
+	end
+	D.site = section(32, "d_site", "d_sitedesc", 1, 30,
+		function() return auto.delay end, function(v) auto.delay = v end,
+		function() return auto.delaySec end, function(v) auto.delaySec = v end)
+	D.vip = section(124, "d_vip", "d_vipdesc", 5, 120,
+		function() return auto.vipDelay end, function(v) auto.vipDelay = v end,
+		function() return auto.vipSec end, function(v) auto.vipSec = math.clamp(v, 5, 120) end)
+	D.pop.items = collect(frame)
+	-- the box text: "8s | 30s" (OFF for a switched-off delay)
+	auto.drawDelays = function()
+		local a = auto.delay and (auto.delaySec .. "s") or "OFF"
+		local b = auto.vipDelay and (auto.vipSec .. "s") or "OFF"
+		auto.dVal.Text = a .. " | " .. b
+		auto.dVal.TextSize = 14
+		auto.dVal.TextColor3 = (auto.delay or auto.vipDelay) and C.white or C.ash
+	end
+	-- the VIP gets the DELAYS box: row 1 becomes three boxes
+	auto.layout = function()
+		local vip = ACC and ACC.isVip == true
+		local w = vip and UDim2.new(1 / 3, -3, 1, 0) or UDim2.new(0.5, -2, 1, 0)
+		auto.dBox.Visible = vip
+		auto.mjBox.Size, auto.ajBox.Size, auto.dBox.Size = w, w, w
+		if not vip and openPopup == D.pop then hidePopup(D.pop) end
+		auto.drawDelays(); D.site.draw(false); D.vip.draw(false)
+	end
+	auto.dVal.MouseButton1Click:Connect(function() D.site.draw(false); D.vip.draw(false); showPopup(D.pop) end)
+	auto.layout()
+end
+
 autoVal.MouseButton1Click:Connect(function()
 	if not auto.keyed() then   -- free: say why instead of opening the menu
 		autoVal.Text = L("a_whitelist")
@@ -2082,7 +2159,7 @@ local function joinServer(a)
 	local reloadUrl = (CONFIG.SCRIPT_URL ~= "" and CONFIG.SCRIPT_URL) or (type(env.EGG_SCRIPT_URL) == "string" and env.EGG_SCRIPT_URL) or ""
 	if q and reloadUrl ~= "" then
 		local tjson = HttpService:JSONEncode({ egg = a.egg, jobId = a.jobId, tier = a.tier })
-		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
 		pcall(q, ('getgenv().EGG_SCRIPT_URL="%s"; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_TARGET=game:GetService("HttpService"):JSONDecode([==[%s]==]); getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(reloadUrl, tjson, sjson, reloadUrl))
 	end
 
@@ -3171,12 +3248,15 @@ end
 -- auto join on (armed, or FARM waiting for the next cycle): the radar's VIP hold (Dec 21, 2026) only waits for a VIP whose auto join is on
 ACC.autoOn = function() return auto.keyed() and (auto.on or auto.mode == "farm") and true or false end
 ACC.mj = function() return math.max(0, math.floor(tonumber(auto.minValue) or 0)) end   -- MIN JOIN (the VIP hold uses it)
-ACC.dm = function() return auto.delay ~= false end   -- DELAY MODE (the VIP hold only runs while it is on)
-ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f&dm=%s"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj(), ACC.dm() and "1" or "0") end
+ACC.dm = function() return auto.delay ~= false end   -- DELAY SITE on (the VIP hold; auto join not needed)
+-- the DELAYS settings in one string, so a change in any of them is noticed
+ACC.dsig = function() return ("%s|%d|%s|%d"):format(tostring(ACC.dm()), auto.delaySec or 8, tostring(auto.vipDelay ~= false), auto.vipSec or 30) end
+ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f&dm=%s&hs=%d&dv=%s&vs=%d"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj(), ACC.dm() and "1" or "0", auto.delaySec or 8, auto.vipDelay ~= false and "1" or "0", auto.vipSec or 30) end
 ACC.tellAuto = function()
-	local ws, v, mj, dm = ACC.ws, ACC.autoOn(), ACC.mj(), ACC.dm()
-	if not ws or (ACC.ajSent == v and ACC.mjSent == mj and ACC.dmSent == dm) then return end
-	if pcall(function() ws:Send(HttpService:JSONEncode({ aj = v, mj = mj, dm = dm })) end) then ACC.ajSent, ACC.mjSent, ACC.dmSent = v, mj, dm end
+	local ws, v, mj, ds = ACC.ws, ACC.autoOn(), ACC.mj(), ACC.dsig()
+	if not ws or (ACC.ajSent == v and ACC.mjSent == mj and ACC.dmSent == ds) then return end
+	local msg = { aj = v, mj = mj, dm = ACC.dm(), hs = auto.delaySec or 8, dv = auto.vipDelay ~= false, vs = auto.vipSec or 30 }
+	if pcall(function() ws:Send(HttpService:JSONEncode(msg)) end) then ACC.ajSent, ACC.mjSent, ACC.dmSent = v, mj, ds end
 end
 ACC.setVip = function(v)   -- the radar says this player is the VIP: show DELAY MODE
 	v = v == true
@@ -3202,7 +3282,7 @@ local function runWebSocket(gen)
 	if not ok or not ws then return false end
 	setHub("LIVE", true)
 	wsLive = true
-	ACC.ws, ACC.ajSent, ACC.mjSent, ACC.dmSent = ws, ACC.autoOn(), ACC.mj(), ACC.dm()   -- the connect line already said it (aj=, mj=, dm=)
+	ACC.ws, ACC.ajSent, ACC.mjSent, ACC.dmSent = ws, ACC.autoOn(), ACC.mj(), ACC.dsig()   -- the connect line already said it (aj=, mj=, dm=, hs=, dv=, vs=)
 	local closed = false
 	ws.OnMessage:Connect(function(raw) if gen == ACC.gen then handleMessage(raw) end end)
 	ws.OnClose:Connect(function() closed = true end)
