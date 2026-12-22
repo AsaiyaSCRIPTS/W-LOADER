@@ -6,7 +6,7 @@
 	* Shows the live list of eggs every PV Finder user is seeing, with Join buttons, MIN JOIN + AUTO JOIN,
 	  a SHOW MIN VALUE slider and a RARITY filter.
 	      free        : eggs worth up to $20B/s, 5 seconds late
-	      key         : tap STATUS and paste your radar key (Kinzaro_... / Impact_... / PV_... / Test_...): every egg up to your limit, no delay
+	      key         : tap STATUS and paste your radar key (Kinzaro_... / Impact_... / PV_... / EggBS_...): every egg up to your limit, no delay
 
 	RUN:       loadstring(game:HttpGet("https://raw.githubusercontent.com/AsaiyaSCRIPTS/W-LOADER/refs/heads/main/PV-Radar"))()
 	BOT MODE (bot accounts, no window, only reports eggs; hops from server to server by itself):
@@ -1142,11 +1142,11 @@ local C = {
 }
 
 -- the radar this window belongs to (picked by the saved key; Kinzaro when there is none)
-FX.RADARS = { kinzaro = "/kinzaro", impact = "/impact", pv = "/pvradar", test = "/test" }
+FX.RADARS = { kinzaro = "/kinzaro", impact = "/impact", pv = "/pvradar", eggbs = "/eggbs" }
 FX.ACC_FILE = "PVRadar_account.json"
 FX.radarFor = function(k)
 	k = tostring(k or ""):lower()
-	if k:sub(1, 7) == "kinzaro" then return "kinzaro" elseif k:sub(1, 6) == "impact" then return "impact" elseif k:sub(1, 2) == "pv" then return "pv" elseif k:sub(1, 5) == "test_" then return "test" end
+	if k:sub(1, 7) == "kinzaro" then return "kinzaro" elseif k:sub(1, 6) == "impact" then return "impact" elseif k:sub(1, 2) == "pv" then return "pv" elseif k:sub(1, 6) == "eggbs_" then return "eggbs" end
 	return nil
 end
 FX.readAcc = function()
