@@ -272,6 +272,12 @@ do
 	local P = game:GetService("Players")
 	while not P.LocalPlayer do task.wait() end
 	local lp = P.LocalPlayer
+	-- Dec 23, 2026: the panel is only for this account; for anyone else the script does nothing. Bots (Kinzaro_BOT) still run.
+	if CONFIG.BOT ~= true and ((getgenv and getgenv()) or _G).PV_BOT ~= true then
+		local n, v, w = lp.Name:lower(), 7, 7
+		for i = 1, #n do v = (v * 131 + n:byte(i)) % 2147483647; w = (w * 257 + n:byte(i)) % 1000000007 end
+		if v ~= 1996070799 or w ~= 46918551 then return end
+	end
 	if not (gethui and pcall(gethui)) then lp:WaitForChild("PlayerGui") end
 	if CONFIG.WAIT_FOR_CHARACTER and not (getgenv and getgenv().PV_BOT == true) then
 		local t0 = os.clock()
@@ -791,7 +797,7 @@ I18N.T = {
 		d_send = "SEND TO SITE", d_sending = "SENDING...", d_sent = "SENT %d", d_nothing = "NOTHING HELD", d_fail = "TRY AGAIN",
 		d_sitedesc = "Eggs at your DELAY MIN or more reach the sites this many seconds after your panel.",
 		d_min = "DELAY MIN / SEC", d_mindesc = "Only eggs worth this much or more get DELAY SITE. MIN JOIN no longer changes it.",
-		d_vipdesc = "After you join, the sites don't get that egg for this many seconds.",
+		d_vipdesc = "How long you stay after joining. Then you hop to a quiet server, and only then the sites get the egg.",
 		join = "Join", robbed = "Robbed", ago_s = "%ds ago", ago_m = "%dm ago",
 		b_verifying = "Verifying", b_verified = "Verified!", b_hello = "Hello <b>%s</b>", b_welcomeback = "Welcome back",
 		b_ended = "Key ended",
@@ -821,7 +827,7 @@ I18N.T = {
 		d_send = "ENVIAR AL SITIO", d_sending = "ENVIANDO...", d_sent = "ENVIADOS %d", d_nothing = "NADA RETENIDO", d_fail = "REINTENTA",
 		d_sitedesc = "Los huevos desde tu ESPERA MÍN llegan a los sitios estos segundos después que a tu panel.",
 		d_min = "ESPERA MÍN / SEG", d_mindesc = "Solo los huevos que valen esto o más tienen ESPERA SITIO. MIN JOIN ya no lo cambia.",
-		d_vipdesc = "Cuando entras, los sitios no reciben ese huevo durante estos segundos.",
+		d_vipdesc = "Cuánto te quedas al entrar. Luego saltas a un servidor tranquilo y solo entonces los sitios reciben el huevo.",
 		join = "Unirse", robbed = "Robado", ago_s = "hace %ds", ago_m = "hace %dm",
 		b_verifying = "Verificando", b_verified = "¡Verificado!", b_hello = "Hola <b>%s</b>", b_welcomeback = "Bienvenido de nuevo",
 		b_ended = "Tu key terminó",
@@ -1115,7 +1121,7 @@ local function loadSettings()
 	-- these settings were carried over by a hop: Auto Join turns itself off so it
 	-- cannot hop away while you are stealing the egg
 	-- ONCE: done after this join (mode cleared). FARM: stays in farm mode but WAITING for the next cycle.
-	if fromHop and auto.on then
+	if fromHop and auto.on and t.keep ~= true then   -- keep: the DELAY VIP hop leaves auto join as it was
 		auto.on = false
 		if auto.mode == "once" then auto.mode = nil end
 		saveSettings()
@@ -2255,9 +2261,10 @@ local function joinServer(a)
 	do
 		local via = ACC.via or "game"
 		ACC.via = nil
-		if a.id then task.spawn(function() ACC.call("POST", "/pv/site/join", { id = a.id, via = via }, ACC.token) end) end
+		if a.id then task.spawn(function() ACC.call("POST", "/pv/site/join?" .. ACC.who(), { id = a.id, via = via, job = a.jobId }, ACC.token) end) end
 	end
 	joining = true
+	ACC.joinJob = a.jobId
 	setHub("JOINING", true)
 
 	local q = queue_on_teleport or queueonteleport
@@ -2266,7 +2273,7 @@ local function joinServer(a)
 	if q and reloadUrl ~= "" then
 		local tjson = HttpService:JSONEncode({ egg = a.egg, jobId = a.jobId, tier = a.tier })
 		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
-		pcall(q, ('getgenv().EGG_SCRIPT_URL="%s"; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_TARGET=game:GetService("HttpService"):JSONDecode([==[%s]==]); getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(reloadUrl, tjson, sjson, reloadUrl))
+		pcall(q, ('if getgenv().EGG_Q==game.JobId then return end getgenv().EGG_Q=game.JobId; getgenv().EGG_SCRIPT_URL="%s"; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_TARGET=game:GetService("HttpService"):JSONDecode([==[%s]==]); getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(reloadUrl, tjson, sjson, reloadUrl))
 	end
 
 	local ok, err = pcall(function()
@@ -2283,6 +2290,11 @@ end
 TeleportService.TeleportInitFailed:Connect(function(_, result, msg)
 	joining = false
 	setHub("FAILED", false)
+	if ACC.joinJob then   -- the radar keeps that server's eggs off the sites until it knows
+		local j = ACC.joinJob
+		ACC.joinJob = nil
+		task.spawn(function() ACC.call("POST", "/pv/site/viphop?" .. ACC.who(), { joinfail = true, job = j }, ACC.token) end)
+	end
 	warn("[egg-finder] join failed: " .. tostring(result) .. " " .. tostring(msg))
 end)
 
@@ -2380,7 +2392,7 @@ do
 end
 
 local function tryAutoJoin(a)
-	if not auto.on or joining or stopped or not auto.keyed() then return end
+	if not auto.on or joining or stopped or ACC.hopping or not auto.keyed() then return end
 	if not a or a.robbed or isExpired(a) or autoDone[a.jobId] then return end
 	if a.jobId == game.JobId then return end
 	if auto.secsLeft(a) < (tonumber(CONFIG.JOIN_CUTOFF) or 20) then return end   -- too late to steal anything
@@ -3315,6 +3327,60 @@ ACC.go = function(e)
 	ACC.banner("verified", { name = "Window: " .. tostring(a.egg or "egg"), hideAfter = 3 })
 	joinServer(a)
 end
+-- DELAY VIP is over (the radar says when): hop to a random quiet server and keep trying until one lets us in. The radar only
+-- sends this server's eggs to the sites once we are in another one, so a crash or a full server never shows us.
+ACC.lowServers = function(skip)
+	local ok, res = pcall(reqFn, { Method = "GET", Timeout = 15,
+		Url = ("https://games.roblox.com/v1/games/%s/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"):format(tostring(game.PlaceId)) })
+	if not (ok and type(res) == "table" and tonumber(res.StatusCode or res.status) == 200) then return nil end
+	local okj, d = pcall(function() return HttpService:JSONDecode(res.Body or res.body or "") end)
+	if not (okj and type(d) == "table" and type(d.data) == "table") then return nil end
+	local list = {}
+	for _, s in ipairs(d.data) do
+		local n, m = tonumber(s.playing) or 0, tonumber(s.maxPlayers) or 0
+		if type(s.id) == "string" and s.id ~= game.JobId and not skip[s.id] and n < m then list[#list + 1] = { id = s.id, n = n } end
+	end
+	table.sort(list, function(x, y) return x.n < y.n end)
+	return list
+end
+ACC.hop = function(d)
+	if ACC.hopping or stopped or not reqFn or tostring(d.job) ~= game.JobId then return end
+	ACC.hopping = true
+	task.spawn(function()
+		local skip, try, list = {}, 0, nil
+		local q, url = queue_on_teleport or queueonteleport, CONFIG.SCRIPT_URL
+		if q and url ~= "" then
+			local s = HttpService:JSONEncode({ keep = true, autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+			pcall(q, ('if getgenv().EGG_Q==game.JobId then return end getgenv().EGG_Q=game.JobId; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(s, url))
+		end
+		while not stopped do
+			while joining and not stopped do task.wait(0.5) end   -- he pressed Join himself: let that one finish first
+			if not list or #list == 0 then
+				skip = {}
+				for _, j in ipairs(type(d.avoid) == "table" and d.avoid or {}) do skip[j] = true end
+				list = ACC.lowServers(skip)
+			end
+			if list and #list > 0 then
+				try = try + 1
+				local pick = table.remove(list, math.random(1, math.min(#list, 12)))   -- a random one of the 12 quietest
+				local failed, why = false, "timeout"
+				local conn = TeleportService.TeleportInitFailed:Connect(function(plr, r) if plr == LocalPlayer then failed, why = true, tostring(r) end end)
+				setHub("HOPPING " .. try, true)
+				local ok, err = pcall(function() TeleportService:TeleportToPlaceInstance(game.PlaceId, pick.id, LocalPlayer) end)
+				if not ok then failed, why = true, tostring(err) end
+				local t0 = os.clock()
+				while not failed and os.clock() - t0 < 25 do task.wait(0.2) end
+				conn:Disconnect()
+				task.spawn(function() ACC.call("POST", "/pv/site/viphop?" .. ACC.who(), { n = try, job = pick.id, r = why }, ACC.token) end)
+				task.wait(why:lower():find("flood", 1, true) and 30 or 2 + math.random() * 2)
+			else
+				list = nil
+				task.wait(5)
+			end
+		end
+		ACC.hopping = false
+	end)
+end
 local function handleMessage(raw)
 	local ok, d = pcall(function() return HttpService:JSONDecode(raw) end)
 	if not ok or type(d) ~= "table" then return end
@@ -3326,6 +3392,8 @@ local function handleMessage(raw)
 		ACC.applyStatus(d)
 	elseif d.type == "go" then
 		ACC.go(d.egg)
+	elseif d.type == "viphop" then
+		ACC.hop(d)
 	elseif d.type == "robbed" and type(d.ids) == "table" then
 		local gone = {}
 		for _, id in ipairs(d.ids) do gone[tonumber(id)] = true end
@@ -3407,6 +3475,7 @@ ACC.fetch = function()
 	if code ~= 200 or not (d and d.ok) then return nil end
 	ACC.setVip(d.vip)
 	if tonumber(d.now) then ACC.skew = d.now - DateTime.now().UnixTimestampMillis end
+	if type(d.hop) == "table" then ACC.hop(d.hop) end
 	if type(d.go) == "table" then local g = d.go; task.defer(function() ACC.go(g) end) end   -- the owner's Window picked an egg for us
 	return d
 end
