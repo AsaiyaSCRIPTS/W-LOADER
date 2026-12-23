@@ -794,10 +794,10 @@ I18N.T = {
 		a_title = "AUTO JOIN", a_oncebtn = "JOIN ONCE", a_oncedesc = "Joins one egg, then turns off for good.",
 		a_farmbtn = "JOIN FARM", a_farmdesc = "Re-arms itself when the next cycle's S/E/D egg spawns.", a_offbtn = "TURN OFF",
 		delays = "DELAYS", d_title = "DELAYS", d_site = "DELAY SITE", d_vip = "DELAY VIP",
-		d_send = "SEND TO SITE", d_sending = "SENDING...", d_sent = "SENT %d", d_nothing = "NOTHING HELD", d_fail = "TRY AGAIN",
+		d_hide = "HIDE FROM SITE",
 		d_sitedesc = "Eggs at your DELAY MIN or more reach the sites this many seconds after your panel.",
 		d_min = "DELAY MIN / SEC", d_mindesc = "Only eggs worth this much or more get DELAY SITE. MIN JOIN no longer changes it.",
-		d_vipdesc = "How long you stay after joining. Then you hop to a quiet server, and only then the sites get the egg.",
+		d_vipdesc = "How long you stay after joining, then you hop. With HIDE FROM SITE off, the sites get the egg after that.",
 		join = "Join", robbed = "Robbed", ago_s = "%ds ago", ago_m = "%dm ago",
 		b_verifying = "Verifying", b_verified = "Verified!", b_hello = "Hello <b>%s</b>", b_welcomeback = "Welcome back",
 		b_ended = "Key ended",
@@ -824,10 +824,10 @@ I18N.T = {
 		a_title = "AUTO UNIRSE", a_oncebtn = "UNA VEZ", a_oncedesc = "Se une a un huevo y luego se apaga.",
 		a_farmbtn = "FARMEO", a_farmdesc = "Se vuelve a activar cuando sale el huevo S/E/D del siguiente ciclo.", a_offbtn = "APAGAR",
 		delays = "ESPERAS", d_title = "ESPERAS", d_site = "ESPERA SITIO", d_vip = "ESPERA VIP",
-		d_send = "ENVIAR AL SITIO", d_sending = "ENVIANDO...", d_sent = "ENVIADOS %d", d_nothing = "NADA RETENIDO", d_fail = "REINTENTA",
+		d_hide = "OCULTAR DEL SITIO",
 		d_sitedesc = "Los huevos desde tu ESPERA MÍN llegan a los sitios estos segundos después que a tu panel.",
 		d_min = "ESPERA MÍN / SEG", d_mindesc = "Solo los huevos que valen esto o más tienen ESPERA SITIO. MIN JOIN ya no lo cambia.",
-		d_vipdesc = "Cuánto te quedas al entrar. Luego saltas a un servidor tranquilo y solo entonces los sitios reciben el huevo.",
+		d_vipdesc = "Cuánto te quedas al entrar, luego saltas. Con OCULTAR DEL SITIO apagado, los sitios reciben el huevo después.",
 		join = "Unirse", robbed = "Robado", ago_s = "hace %ds", ago_m = "hace %dm",
 		b_verifying = "Verificando", b_verified = "¡Verificado!", b_hello = "Hola <b>%s</b>", b_welcomeback = "Bienvenido de nuevo",
 		b_ended = "Tu key terminó",
@@ -1055,7 +1055,7 @@ local cards    = {}     -- [alert] = { wrap=, card=, sub=, items= }
 -- auto join.  on = armed (will join the next egg).  mode = nil | "once" | "farm".
 -- farm + not on = WAITING for the next cycle's Secret/Eternal/Divine egg.
 -- farmCycle = cycle number of the egg we last joined for (a new cycle must be LATER than this).
-local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true, delaySec = 8, vipDelay = true, vipSec = 30, delayMin = 0 }   -- the VIP's DELAYS box
+local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true, delaySec = 8, vipDelay = true, vipSec = 30, delayMin = 0, hideSite = true }   -- the VIP's DELAYS box
 -- cycle number of an alert, on the relay's clock when it has one (this device's clock can be off)
 auto.cycleOf = function(a)
 	if a.cyc then return a.cyc end
@@ -1089,7 +1089,7 @@ local SETTINGS_FILE = "PVFinder_settings.json"
 
 local function saveSettings()
 	if type(writefile) ~= "function" then return end
-	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
+	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
 end
 
 local function loadSettings()
@@ -1112,6 +1112,7 @@ local function loadSettings()
 		auto.delay = t.delayMode ~= false
 		auto.delaySec = math.clamp(tonumber(t.delaySec) or 8, 1, 30)
 		auto.vipDelay = t.vipDelay ~= false
+		auto.hideSite = t.hideSite ~= false
 		auto.vipSec = math.clamp(tonumber(t.vipSec) or 30, 5, 120)
 		auto.delayMin = tonumber(t.delayMin) or auto.minValue   -- DELAY MIN (Dec 22): starts at the old MIN JOIN
 		filters.minValue = tonumber(t.showMin) or 0
@@ -1943,34 +1944,34 @@ do
 		Text = "", TextColor3 = C.ashLite, Font = Enum.Font.GothamBold, TextSize = 13,
 		TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
 	}, frame), "d_title")
-	-- SEND TO SITE (Dec 22): every egg held back from the sites (DELAY SITE / DELAY VIP) goes to them now, with its server.
-	-- The sites can't show it as Robbed for the first 5 seconds (the relay does that part).
+	-- HIDE FROM SITE (Dec 23): on = new eggs of a server you join never go to the sites or their History that wave (the relay does it)
 	do
 		local btn = mk("TextButton", {
-			Size = UDim2.new(0, 132, 0, 24), Position = UDim2.new(1, -144, 0, 5), BackgroundColor3 = C.select,
-			Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 11, AutoButtonColor = true, ZIndex = 22,
+			Size = UDim2.new(0, 172, 0, 24), Position = UDim2.new(1, -184, 0, 5), BackgroundColor3 = C.card,
+			Text = "", AutoButtonColor = false, ZIndex = 22,
 		}, frame)
 		corner(btn, 7)
 		stroke(btn, C.ashLite, 1)
-		local busy = false
-		local function idle() if not busy then btn.Text = L("d_send") end end
-		idle()
-		I18N.hooks[#I18N.hooks + 1] = idle   -- language switch
+		I18N.bind(mk("TextLabel", {
+			Size = UDim2.new(1, -52, 1, 0), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1,
+			Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 23,
+		}, btn), "d_hide")
+		local track = mk("Frame", { Size = UDim2.new(0, 34, 0, 18), Position = UDim2.new(1, -40, 0.5, -9), BackgroundColor3 = C.box, ZIndex = 23 }, btn)
+		corner(track, 9)
+		local knob = mk("Frame", { Size = UDim2.new(0, 14, 0, 14), Position = UDim2.new(0, 2, 0.5, -7), BackgroundColor3 = C.ash, ZIndex = 24 }, track)
+		corner(knob, 7)
+		D.drawHide = function()
+			local on = auto.hideSite ~= false
+			btn.BackgroundColor3 = on and C.select or C.card
+			track.BackgroundColor3 = on and C.light or C.box
+			knob.Position = on and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+			knob.BackgroundColor3 = on and C.white or C.ash
+		end
 		btn.MouseButton1Click:Connect(function()
-			if busy then return end
-			busy = true; btn.Text = L("d_sending")
-			task.spawn(function()
-				local code, d = nil, nil
-				if ACC and ACC.call and ACC.who then code, d = ACC.call("POST", "/pv/site/sendsite?" .. ACC.who(), {}, ACC.token) end
-				if code == 200 and d and d.ok then
-					local n = tonumber(d.sent) or 0
-					btn.Text = n > 0 and L("d_sent"):format(n) or L("d_nothing")
-				else
-					btn.Text = L("d_fail")
-				end
-				task.wait(2)
-				busy = false; idle()
-			end)
+			auto.hideSite = auto.hideSite == false
+			D.drawHide(); saveSettings()
+			if ACC and ACC.tellAuto then ACC.tellAuto() end
 		end)
 	end
 	-- one section: title + switch, seconds + slider, a line of help
@@ -2115,9 +2116,9 @@ do
 		auto.dBox.Visible = vip
 		auto.mjBox.Size, auto.ajBox.Size, auto.dBox.Size = w, w, w
 		if not vip and openPopup == D.pop then hidePopup(D.pop) end
-		auto.drawDelays(); D.site.draw(false); D.vip.draw(false); D.min.draw()
+		auto.drawDelays(); D.drawHide(); D.site.draw(false); D.vip.draw(false); D.min.draw()
 	end
-	auto.dVal.MouseButton1Click:Connect(function() D.site.draw(false); D.vip.draw(false); D.min.draw(); showPopup(D.pop) end)
+	auto.dVal.MouseButton1Click:Connect(function() D.drawHide(); D.site.draw(false); D.vip.draw(false); D.min.draw(); showPopup(D.pop) end)
 	auto.layout()
 end
 
@@ -2272,7 +2273,7 @@ local function joinServer(a)
 	local reloadUrl = (CONFIG.SCRIPT_URL ~= "" and CONFIG.SCRIPT_URL) or (type(env.EGG_SCRIPT_URL) == "string" and env.EGG_SCRIPT_URL) or ""
 	if q and reloadUrl ~= "" then
 		local tjson = HttpService:JSONEncode({ egg = a.egg, jobId = a.jobId, tier = a.tier })
-		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
 		pcall(q, ('if getgenv().EGG_Q==game.JobId then return end getgenv().EGG_Q=game.JobId; getgenv().EGG_SCRIPT_URL="%s"; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_TARGET=game:GetService("HttpService"):JSONDecode([==[%s]==]); getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(reloadUrl, tjson, sjson, reloadUrl))
 	end
 
@@ -3350,7 +3351,7 @@ ACC.hop = function(d)
 		local skip, try, list = {}, 0, nil
 		local q, url = queue_on_teleport or queueonteleport, CONFIG.SCRIPT_URL
 		if q and url ~= "" then
-			local s = HttpService:JSONEncode({ keep = true, autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+			local s = HttpService:JSONEncode({ keep = true, autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
 			pcall(q, ('if getgenv().EGG_Q==game.JobId then return end getgenv().EGG_Q=game.JobId; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(s, url))
 		end
 		while not stopped do
@@ -3425,12 +3426,12 @@ ACC.mj = function() return math.max(0, math.floor(tonumber(auto.minValue) or 0))
 ACC.hm = function() return math.max(0, math.floor(tonumber(auto.delayMin) or 0)) end   -- DELAY MIN (Dec 22): what the VIP hold uses
 ACC.dm = function() return auto.delay ~= false end   -- DELAY SITE on (the VIP hold; auto join not needed)
 -- the DELAYS settings in one string, so a change in any of them is noticed
-ACC.dsig = function() return ("%s|%d|%s|%d|%.0f"):format(tostring(ACC.dm()), auto.delaySec or 8, tostring(auto.vipDelay ~= false), auto.vipSec or 30, ACC.hm()) end
-ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f&dm=%s&hs=%d&dv=%s&vs=%d&hm=%.0f"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj(), ACC.dm() and "1" or "0", auto.delaySec or 8, auto.vipDelay ~= false and "1" or "0", auto.vipSec or 30, ACC.hm()) end
+ACC.dsig = function() return ("%s|%s|%d|%s|%d|%.0f"):format(tostring(auto.hideSite), tostring(ACC.dm()), auto.delaySec or 8, tostring(auto.vipDelay ~= false), auto.vipSec or 30, ACC.hm()) end
+ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f&dm=%s&hs=%d&dv=%s&vs=%d&hm=%.0f&hide=%s"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj(), ACC.dm() and "1" or "0", auto.delaySec or 8, auto.vipDelay ~= false and "1" or "0", auto.vipSec or 30, ACC.hm(), auto.hideSite and "1" or "0") end
 ACC.tellAuto = function()
 	local ws, v, mj, ds = ACC.ws, ACC.autoOn(), ACC.mj(), ACC.dsig()
 	if not ws or (ACC.ajSent == v and ACC.mjSent == mj and ACC.dmSent == ds) then return end
-	local msg = { aj = v, mj = mj, dm = ACC.dm(), hs = auto.delaySec or 8, dv = auto.vipDelay ~= false, vs = auto.vipSec or 30, hm = ACC.hm() }
+	local msg = { aj = v, mj = mj, dm = ACC.dm(), hs = auto.delaySec or 8, dv = auto.vipDelay ~= false, vs = auto.vipSec or 30, hm = ACC.hm(), hide = auto.hideSite }
 	if pcall(function() ws:Send(HttpService:JSONEncode(msg)) end) then ACC.ajSent, ACC.mjSent, ACC.dmSent = v, mj, ds end
 end
 ACC.setVip = function(v)   -- the radar says this player is the VIP: show DELAY MODE
