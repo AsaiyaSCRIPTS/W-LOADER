@@ -2040,7 +2040,7 @@ do
 		end)
 		return S
 	end
-	D.site = section(32, "d_site", "d_sitedesc", 1, 30,
+	D.site = section(32, "d_site", "d_sitedesc", 1, 300,
 		function() return auto.delay end, function(v) auto.delay = v end,
 		function() return auto.delaySec end, function(v) auto.delaySec = v end)
 	-- DELAY MIN (Dec 22): the value an egg needs for DELAY SITE (was MIN JOIN). Same scale as the MIN JOIN slider.
