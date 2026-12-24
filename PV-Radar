@@ -2049,7 +2049,7 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 		local ok, h = pcall(B[kind], inner, e)
 		if not ok then warn("[IMPACT] row " .. tostring(e.name) .. ": " .. tostring(h)) end
 		row.Size = UDim2.fromOffset(w, (ok and tonumber(h)) or ROW_H)
-		pg.items[#pg.items + 1] = {row = row, full = full, col = self.col}
+		pg.items[#pg.items + 1] = {row = row, full = full, col = self._col}
 		row:GetPropertyChangedSignal("Size"):Connect(pg.soon)
 		row:GetPropertyChangedSignal("Visible"):Connect(pg.soon)
 		if not full then
@@ -2066,8 +2066,8 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 	local function clean(s) return (tostring(s or ""):gsub("\u{200B}", "")) end
 	local EL = {}
 	EL.__index = EL
-	function EL:section(text) self.page, self.col = newPage(self.tab, clean(text)), nil end
-	function EL:col(n) self.col = n end   -- the rows after this go in column n (1 = left, 2 = right); nil = split evenly
+	function EL:section(text) self.page, self._col = newPage(self.tab, clean(text)), nil end
+	function EL:col(n) self._col = n end   -- the rows after this go in column n (1 = left, 2 = right); nil = split evenly
 	function EL:toggle(text, key, cb, d)
 		local name = clean(text)
 		addRow(self, "toggle", {name = name, desc = d, icon = iconFor(name, "toggle"), key = key, cb = cb})
