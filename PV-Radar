@@ -810,6 +810,15 @@ I18N.T = {
 		b_blocked = "Can't join this server",
 		b_blocked_body = "You have been blacklisted by the game, this server is only for Whitelist users.",
 		b_freemode = "You are on Free mode", b_free_body = "Eggs up to <b>$%s/s</b>, shown <b>%s</b> late.",
+		-- GLASSY LAYOUT (Dec 24): tabs, sidebar, EGGS tab, activity lines
+		t_join = "Join", t_ctrl = "Control", t_eggs = "Eggs",
+		s_last = "LAST JOIN", s_act = "ACTIVITY", s_none = "No join yet", s_rejoin = "Rejoin", s_here = "You are here", s_noact = "Nothing yet",
+		g_pick = "Tap an egg below", g_hint = "AUTO JOIN takes an egg worth this or more. Default = your MIN JOIN.",
+		g_def = "MIN JOIN", g_never = "NEVER", g_any = "ANY", g_cdef = "Default", g_cnever = "Never", g_cany = "Any",
+		l_join = "Joining %s (%s)", l_auto = "Auto join took %s (%s)", l_here = "Already in the %s server", l_fail = "Join failed",
+		l_mode = "Auto join set to %s", l_rearm = "Farm re-armed by %s", l_arrive = "Arrived in the %s server",
+		l_live = "Connected", l_lost = "Connection lost, retrying", l_off = "Offline, retrying", l_key = "Signed in with your key",
+		l_free = "Free mode", l_hop = "DELAY VIP over, hopping to a quiet server",
 	},
 	es = {
 		minjoin = "MÍN. UNIRSE", autojoin = "AUTO UNIRSE", showmin = "VALOR MÍN.", rarity = "RAREZA",
@@ -841,6 +850,14 @@ I18N.T = {
 		b_blocked = "No puedes unirte a este servidor",
 		b_blocked_body = "El juego te puso en la blacklist; este servidor es solo para usuarios de la Whitelist.",
 		b_freemode = "Estás en el Modo Gratis", b_free_body = "Huevos de hasta <b>$%s/s</b>, con <b>%s</b> de retraso.",
+		t_join = "Unirse", t_ctrl = "Control", t_eggs = "Huevos",
+		s_last = "ÚLTIMO SALTO", s_act = "ACTIVIDAD", s_none = "Aún no te uniste", s_rejoin = "Volver", s_here = "Estás aquí", s_noact = "Nada aún",
+		g_pick = "Toca un huevo abajo", g_hint = "AUTO UNIRSE toma un huevo que valga esto o más. Default = tu MÍN. UNIRSE.",
+		g_def = "MÍN. UNIRSE", g_never = "NUNCA", g_any = "CUALQUIERA", g_cdef = "Default", g_cnever = "Nunca", g_cany = "Todo",
+		l_join = "Uniéndote a %s (%s)", l_auto = "Auto unirse tomó %s (%s)", l_here = "Ya estás en el servidor de %s", l_fail = "No se pudo unir",
+		l_mode = "Auto unirse: %s", l_rearm = "Farmeo reactivado por %s", l_arrive = "Llegaste al servidor de %s",
+		l_live = "Conectado", l_lost = "Se perdió la conexión, reintentando", l_off = "Sin conexión, reintentando", l_key = "Entraste con tu key",
+		l_free = "Modo gratis", l_hop = "ESPERA VIP terminó, saltando a un servidor tranquilo",
 	},
 }
 -- L("key") = the text in the current language; L("key", a, b) fills in %s / %d
@@ -1057,7 +1074,7 @@ local cards    = {}     -- [alert] = { wrap=, card=, sub=, items= }
 -- auto join.  on = armed (will join the next egg).  mode = nil | "once" | "farm".
 -- farm + not on = WAITING for the next cycle's Secret/Eternal/Divine egg.
 -- farmCycle = cycle number of the egg we last joined for (a new cycle must be LATER than this).
-local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true, delaySec = 8, vipDelay = true, vipSec = 30, delayMin = 0, siteMin = 0, hideSite = true }   -- the VIP's DELAYS box (delayMin = HIDE cutoff, siteMin = DELAY SITE cutoff)
+local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true, delaySec = 8, vipDelay = true, vipSec = 30, delayMin = 0, siteMin = 0, hideSite = true, eggMin = {} }   -- the VIP's DELAYS box (delayMin = HIDE cutoff, siteMin = DELAY SITE cutoff)
 -- cycle number of an alert, on the relay's clock when it has one (this device's clock can be off)
 auto.cycleOf = function(a)
 	if a.cyc then return a.cyc end
@@ -1091,7 +1108,7 @@ local SETTINGS_FILE = "PVFinder_settings.json"
 
 local function saveSettings()
 	if type(writefile) ~= "function" then return end
-	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
+	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort, eggMin = auto.eggMin }))
 end
 
 local function loadSettings()
@@ -1121,6 +1138,13 @@ local function loadSettings()
 		filters.minValue = tonumber(t.showMin) or 0
 		if type(t.rarity) == "string" then filters.rarity = t.rarity end
 		if t.sort == "value" or t.sort == "newest" then filters.sort = t.sort end
+		-- EGGS tab (Dec 24): per-egg AUTO JOIN value. pet (normalised) -> number, -1 = never, missing = MIN JOIN
+		auto.eggMin = {}
+		if type(t.eggMin) == "table" then
+			for k, v in pairs(t.eggMin) do
+				if type(k) == "string" and tonumber(v) then auto.eggMin[k] = tonumber(v) end
+			end
+		end
 	end
 	-- these settings were carried over by a hop: Auto Join turns itself off so it
 	-- cannot hop away while you are stealing the egg
@@ -1268,8 +1292,8 @@ local gui = mk("ScreenGui", {
 }, parentGui)
 
 local main = mk("Frame", {
-	Size = UDim2.new(0, 336, 0, 476),
-	Position = UDim2.new(0.5, -168, 0, 50),
+	Size = UDim2.new(0, 540, 0, 440),   -- GLASSY LAYOUT (Dec 24): wider, sidebar + tabs
+	Position = UDim2.new(0.5, -270, 0, 50),
 	BackgroundColor3 = Color3.new(1, 1, 1),   -- the gradient below gives the colour
 	ClipsDescendants = true,
 }, gui)
@@ -1405,7 +1429,7 @@ if CAN_IMG and CONFIG.MINI_ICON ~= "" then
 	end)
 end
 mk("TextLabel", {
-	Size = UDim2.new(1, -(titleX + 136), 1, 0), Position = UDim2.new(0, titleX, 0, 0), BackgroundTransparency = 1,
+	Size = UDim2.new(1, -(titleX + 238), 1, 0), Position = UDim2.new(0, titleX, 0, 0), BackgroundTransparency = 1,   -- room for the TIME LEFT pill
 	Text = CONFIG.TITLE, TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 15,
 	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
 }, title)
@@ -1499,18 +1523,188 @@ do
 	FX.mini = mini
 end
 
-local body = mk("Frame", { Size = UDim2.new(1, 0, 1, -38), Position = UDim2.new(0, 0, 0, 38), BackgroundTransparency = 1 }, main)
+-- ================================================================== GLASSY LAYOUT (Dec 24, 2026)
+-- Left: a sidebar with LAST JOIN (the egg you last joined, Rejoin while its cycle is still on) and ACTIVITY (what the panel did).
+-- Right: three tabs. JOIN = the egg list with MIN JOIN | AUTO JOIN | SHOW MIN VALUE | RARITY, CONTROL = the DELAYS settings
+-- (VIP only), EGGS = a value per Secret / Eternal / Divine egg for AUTO JOIN. TIME LEFT sits in the title bar.
+-- `body` below is the JOIN page, so everything that was built on the old body lands in the same place.
+FX.SIDE_W = 166
+FX.shell = mk("Frame", { Size = UDim2.new(1, 0, 1, -38), Position = UDim2.new(0, 0, 0, 38), BackgroundTransparency = 1 }, main)
+FX.side = mk("Frame", { Size = UDim2.new(0, FX.SIDE_W - 12, 1, -16), Position = UDim2.new(0, 8, 0, 8), BackgroundColor3 = C.box, ClipsDescendants = true }, FX.shell)
+corner(FX.side, 10)
+mk("UIStroke", { Color = C.line, Thickness = 1.5 }, FX.side)
+FX.pane = mk("Frame", { Size = UDim2.new(1, -(FX.SIDE_W - 4), 1, 0), Position = UDim2.new(0, FX.SIDE_W - 4, 0, 0), BackgroundTransparency = 1 }, FX.shell)
 
--- row 1: MIN JOIN (slider) | AUTO JOIN (toggle)
-local autoRow = mk("Frame", { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 0, 8), BackgroundTransparency = 1 }, body)
+-- sidebar: LAST JOIN card + ACTIVITY list
+do
+	local S = FX.side
+	local function head(y, key)
+		return I18N.bind(mk("TextLabel", {
+			Size = UDim2.new(1, -20, 0, 14), Position = UDim2.new(0, 10, 0, y), BackgroundTransparency = 1,
+			Text = "", TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 9, TextXAlignment = Enum.TextXAlignment.Left,
+		}, S), key)
+	end
+	head(8, "s_last")
+	local card = mk("Frame", { Size = UDim2.new(1, -12, 0, 88), Position = UDim2.new(0, 6, 0, 24), BackgroundColor3 = C.card }, S)
+	corner(card, 8)
+	FX.lastBar = mk("Frame", { Size = UDim2.new(0, 3, 1, -16), Position = UDim2.new(0, 6, 0, 8), BackgroundColor3 = C.ash, BorderSizePixel = 0 }, card)
+	corner(FX.lastBar, 2)
+	local function line(y, h, font, size, color)
+		return mk("TextLabel", {
+			Size = UDim2.new(1, -22, 0, h), Position = UDim2.new(0, 15, 0, y), BackgroundTransparency = 1, Text = "",
+			TextColor3 = color, Font = font, TextSize = size, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+		}, card)
+	end
+	FX.lastName = line(6, 16, Enum.Font.GothamBlack, 13, C.white)
+	FX.lastVal  = line(22, 14, Enum.Font.GothamBold, 11, C.light)
+	FX.lastWhen = line(37, 13, Enum.Font.Gotham, 10, C.ash)
+	FX.lastBtn = I18N.bind(mk("TextButton", {
+		Size = UDim2.new(1, -21, 0, 22), Position = UDim2.new(0, 15, 1, -28), BackgroundColor3 = C.light,
+		Text = "", TextColor3 = C.black, Font = Enum.Font.GothamBlack, TextSize = 11, Visible = false,
+	}, card), "s_rejoin")
+	corner(FX.lastBtn, 6)
+	FX.lastBtn.MouseButton1Click:Connect(function() if FX.rejoin then FX.rejoin() end end)
+	head(122, "s_act")
+	FX.actList = mk("ScrollingFrame", {
+		Size = UDim2.new(1, -12, 1, -144), Position = UDim2.new(0, 6, 0, 138), BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 2, ScrollBarImageColor3 = C.ash, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, S)
+	mk("UIListLayout", { Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder }, FX.actList)
+	FX.actNone = I18N.bind(mk("TextLabel", {
+		Size = UDim2.new(1, -4, 0, 16), BackgroundTransparency = 1, Text = "", TextColor3 = C.ash, Font = Enum.Font.Gotham, TextSize = 10,
+		TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = 1000000000,
+	}, FX.actList), "s_noact")
+end
+
+-- ACTIVITY: FX.log(text [, "#rrggbb"]). The last 40 lines are kept in a file, so they survive a hop (6 hours at most).
+FX.ACT_FILE, FX.acts, FX.actN = "PVFinder_activity.json", {}, 0
+FX.clock = function(t)
+	local d = os.date("*t", t)
+	return ("%02d:%02d"):format(d.hour, d.min)
+end
+FX.addActLine = function(e)
+	FX.actN = FX.actN + 1
+	local s = tostring(e.s):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")
+	e.lbl = mk("TextLabel", {
+		Size = UDim2.new(1, -4, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, RichText = true, TextWrapped = true,
+		Text = ('<font color="#8C8C94">%s</font>  %s'):format(FX.clock(e.t), s), TextColor3 = FX.hex(e.c) or C.light,
+		Font = Enum.Font.GothamMedium, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left, LayoutOrder = -FX.actN,
+	}, FX.actList)
+	FX.actNone.Visible = false
+end
+FX.log = function(s, c)
+	local e = { t = os.time(), s = tostring(s), c = c }
+	FX.acts[#FX.acts + 1] = e
+	FX.addActLine(e)
+	while #FX.acts > 40 do
+		local old = table.remove(FX.acts, 1)
+		if old.lbl then old.lbl:Destroy() end
+	end
+	if type(writefile) == "function" then
+		local out = {}
+		for _, x in ipairs(FX.acts) do out[#out + 1] = { t = x.t, s = x.s, c = x.c } end
+		pcall(writefile, FX.ACT_FILE, HttpService:JSONEncode(out))
+	end
+end
+pcall(function()
+	if type(isfile) == "function" and type(readfile) == "function" and isfile(FX.ACT_FILE) then
+		local d = HttpService:JSONDecode(readfile(FX.ACT_FILE))
+		for _, x in ipairs(type(d) == "table" and d or {}) do
+			if type(x) == "table" and tonumber(x.t) and os.time() - tonumber(x.t) < 6 * 3600 and #FX.acts < 40 then
+				local e = { t = tonumber(x.t), s = tostring(x.s or ""), c = type(x.c) == "string" and x.c or nil }
+				FX.acts[#FX.acts + 1] = e
+				FX.addActLine(e)
+			end
+		end
+	end
+end)
+
+-- LAST JOIN: saved in its own file when you join (the target file is wiped in other servers)
+FX.LAST_FILE = "PVFinder_lastjoin.json"
+pcall(function()
+	if type(isfile) == "function" and type(readfile) == "function" and isfile(FX.LAST_FILE) then
+		local d = HttpService:JSONDecode(readfile(FX.LAST_FILE))
+		if type(d) == "table" and d.egg then FX.last = d end
+	end
+end)
+FX.drawLast = function()
+	local J = FX.last
+	if not (J and J.egg) then
+		FX.lastName.Text, FX.lastVal.Text, FX.lastWhen.Text = L("s_none"), "", ""
+		FX.lastBtn.Visible = false
+		FX.lastBar.BackgroundColor3 = C.ash
+		return
+	end
+	FX.lastName.Text = ((type(J.mut) == "string" and J.mut ~= "") and (J.mut .. " ") or "") .. tostring(J.egg)
+	FX.lastVal.Text = formatValue(tonumber(J.value) or 0) .. "/s"
+	local ago = math.max(0, os.time() - (tonumber(J.t) or os.time()))
+	local here = J.jobId == game.JobId
+	local tier = type(J.tier) == "string" and J.tier ~= "" and (J.tier .. "  •  ") or ""
+	FX.lastWhen.Text = tier .. (here and L("s_here") or (ago < 60 and L("ago_s", ago) or L("ago_m", math.floor(ago / 60))))
+	local badge = TIER_BADGE[J.tier]
+	FX.lastBar.BackgroundColor3 = badge and badge.bg or C.ash
+	local live = tonumber(J.cyc) ~= nil and math.floor(os.time() / (tonumber(CONFIG.CYCLE_SECS) or 300)) == tonumber(J.cyc)
+	FX.lastBtn.Visible = (not here) and live and tostring(J.placeId or "") ~= "" and true or false
+end
+FX.drawLast()
+
+-- tabs: pill bar + one page each
+FX.TAB_KEYS, FX.tabs = { "join", "ctrl", "eggs" }, {}
+FX.tabBar = mk("Frame", { Size = UDim2.new(1, -16, 0, 30), Position = UDim2.new(0, 8, 0, 8), BackgroundColor3 = C.box }, FX.pane)
+corner(FX.tabBar, 15)
+mk("UIStroke", { Color = C.line, Thickness = 1.5 }, FX.tabBar)
+mk("UIListLayout", {
+	FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder,
+	VerticalAlignment = Enum.VerticalAlignment.Center,
+}, FX.tabBar)
+mk("UIPadding", { PaddingLeft = UDim.new(0, 3), PaddingRight = UDim.new(0, 3) }, FX.tabBar)
+for i, k in ipairs(FX.TAB_KEYS) do
+	local b = I18N.bind(mk("TextButton", {
+		Size = UDim2.new(1 / 3, -3, 1, -6), LayoutOrder = i, BackgroundColor3 = C.select, BackgroundTransparency = 1,
+		Text = "", TextColor3 = C.ash, Font = Enum.Font.GothamBlack, TextSize = 12, AutoButtonColor = false,
+	}, FX.tabBar), "t_" .. k)
+	corner(b, 12)
+	b.MouseButton1Click:Connect(function() FX.tab(k) end)
+	FX.tabs[k] = { btn = b }
+end
+local body = mk("Frame", { Size = UDim2.new(1, 0, 1, -44), Position = UDim2.new(0, 0, 0, 44), BackgroundTransparency = 1 }, FX.pane)
+FX.tabs.join.page = body
+FX.tabs.ctrl.page = mk("ScrollingFrame", {
+	Size = UDim2.new(1, 0, 1, -44), Position = UDim2.new(0, 0, 0, 44), BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
+	ScrollBarThickness = 3, ScrollBarImageColor3 = C.ash, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+}, FX.pane)
+FX.tabs.eggs.page = mk("Frame", { Size = UDim2.new(1, 0, 1, -44), Position = UDim2.new(0, 0, 0, 44), BackgroundTransparency = 1, Visible = false }, FX.pane)
+FX.tab = function(k)
+	if not FX.tabs[k] or not FX.tabs[k].btn.Visible then k = "join" end
+	if FX.cur ~= k and FX.closePopup then FX.closePopup() end
+	FX.cur = k
+	for n, t in pairs(FX.tabs) do
+		local on = n == k
+		t.page.Visible = on
+		t.btn.BackgroundTransparency = on and 0 or 1
+		t.btn.TextColor3 = on and C.white or C.ash
+	end
+	if k == "eggs" and auto.drawEggs then auto.drawEggs() end
+end
+-- CONTROL is only there for the VIP (the radar says who that is)
+FX.setTabs = function(vip)
+	FX.tabs.ctrl.btn.Visible = vip == true
+	local n = vip and 3 or 2
+	for _, t in pairs(FX.tabs) do t.btn.Size = UDim2.new(1 / n, -3, 1, -6) end
+	FX.tab(FX.cur or "join")
+end
+FX.setTabs(false)
+
+-- JOIN page, one row: MIN JOIN | AUTO JOIN | SHOW MIN VALUE | RARITY
+local autoRow = mk("Frame", { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 0, 0), BackgroundTransparency = 1 }, body)
 mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, autoRow)
 
--- row 2: SHOW MIN VALUE | RARITY | STATUS
-local statRow = mk("Frame", { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 0, 66), BackgroundTransparency = 1 }, body)
+-- (hidden) parking row: the DELAYS box lives here now (its settings are on the CONTROL tab); STATUS moves to the title bar
+local statRow = mk("Frame", { Size = UDim2.new(1, -16, 0, 52), Position = UDim2.new(0, 8, 0, 66), BackgroundTransparency = 1, Visible = false }, body)
 mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, statRow)
 
 local function statBox(parent, cols, order, key)
-	local box = mk("Frame", { Size = UDim2.new(1 / cols, cols == 3 and -3 or -2, 1, 0), BackgroundColor3 = C.box, LayoutOrder = order }, parent)
+	local box = mk("Frame", { Size = UDim2.new(1 / cols, -math.floor(4 * (cols - 1) / cols + 0.5), 1, 0), BackgroundColor3 = C.box, LayoutOrder = order }, parent)
 	corner(box, 9)
 	local bs = mk("UIStroke", { Color = C.line, Thickness = 2 }, box)
 	local head = mk("TextLabel", {
@@ -1528,14 +1722,25 @@ local function statBox(parent, cols, order, key)
 	return btn, box
 end
 
-local minJoinVal         = statBox(autoRow, 2, 1, "minjoin")
-local autoVal, autoBox   = statBox(autoRow, 2, 3, "autojoin")
-auto.dVal, auto.dBox = statBox(autoRow, 2, 2, "delays")   -- DELAYS (only the VIP sees it, between MIN JOIN and AUTO JOIN)
+local minJoinVal         = statBox(autoRow, 4, 1, "minjoin")
+local autoVal, autoBox   = statBox(autoRow, 4, 2, "autojoin")
+auto.dVal, auto.dBox = statBox(statRow, 4, 2, "delays")   -- DELAYS box: never shown now (CONTROL tab), kept so its text code still works
 auto.dBox.Visible = false
 auto.mjBox, auto.ajBox = minJoinVal.Parent, autoBox
-local minVal             = statBox(statRow, 3, 1, "showmin")
-local rarityVal          = statBox(statRow, 3, 2, "rarity")
-local hubVal, hubBox = statBox(statRow, 3, 3, "status")
+local minVal             = statBox(autoRow, 4, 3, "showmin")
+local rarityVal          = statBox(autoRow, 4, 4, "rarity")
+local hubVal, hubBox = statBox(statRow, 1, 1, "status")
+for _, b in ipairs({ minJoinVal, autoVal, minVal, rarityVal }) do b.TextSize = 14; b.TextTruncate = Enum.TextTruncate.AtEnd end
+-- STATUS / TIME LEFT: a pill in the title bar, left of the language button
+do
+	hubBox.Parent = title
+	hubBox.Size, hubBox.Position = UDim2.new(0, 96, 0, 28), UDim2.new(1, -230, 0.5, -14)
+	local cr = hubBox:FindFirstChildOfClass("UICorner")
+	if cr then cr.CornerRadius = UDim.new(0, 14) end
+	local hh = hubBox:FindFirstChild("Head")
+	if hh then hh.Position, hh.Size, hh.TextSize = UDim2.new(0, 0, 0, 3), UDim2.new(1, 0, 0, 9), 8 end
+	hubVal.Position, hubVal.Size, hubVal.TextSize = UDim2.new(0, 2, 0, 11), UDim2.new(1, -4, 0, 15), 13
+end
 minJoinVal.Text, autoVal.Text = "0", "OFF"
 autoVal.TextColor3 = C.ash
 minVal.Text, rarityVal.Text, hubVal.Text = "0", L("r_all"), "..."
@@ -1591,12 +1796,12 @@ ACC.refreshStatus = function()
 end
 
 I18N.bind(mk("TextLabel", {
-	Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 122), BackgroundTransparency = 1,
+	Size = UDim2.new(1, -16, 0, 16), Position = UDim2.new(0, 8, 0, 56), BackgroundTransparency = 1,
 	Text = "", TextColor3 = C.ash, Font = Enum.Font.Gotham, TextSize = 10,
 }, body), "hint")
 
 local list = mk("ScrollingFrame", {
-	Size = UDim2.new(1, -16, 1, -150), Position = UDim2.new(0, 8, 0, 142), BackgroundTransparency = 1,
+	Size = UDim2.new(1, -16, 1, -82), Position = UDim2.new(0, 8, 0, 74), BackgroundTransparency = 1,
 	BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = C.ash, CanvasSize = UDim2.new(0, 0, 0, 0),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 }, body)
@@ -1611,7 +1816,7 @@ local emptyLabel = mk("TextLabel", {
 -- a transparent blocker under the popups: tapping anywhere else closes them
 local openPopup = nil
 local blocker = mk("TextButton", {
-	Size = UDim2.new(1, 0, 1, -120), Position = UDim2.new(0, 0, 0, 120), BackgroundTransparency = 1,
+	Size = UDim2.new(1, 0, 1, -54), Position = UDim2.new(0, 0, 0, 54), BackgroundTransparency = 1,
 	Text = "", AutoButtonColor = false, Visible = false, ZIndex = 10,
 }, body)
 
@@ -1641,9 +1846,10 @@ local function showPopup(p)
 end
 
 blocker.MouseButton1Click:Connect(function() hidePopup(openPopup) end)
+FX.closePopup = function() hidePopup(openPopup) end   -- switching tabs closes an open popup
 
 -- ----------------------------------------------------------- value sliders
-local POPUP_Y = 122   -- popups open just under the second row
+local POPUP_Y = 56   -- popups open just under the JOIN row
 
 -- onValue(v)  every time the value changes (also while dragging)
 -- onLive()    while dragging, throttled      onDone()  when the finger lets go
@@ -1777,12 +1983,12 @@ end
 RARITY.short = function(o) return o.id == "All" and L("r_all") or o.short end
 
 local dropFrame = mk("Frame", {
-	Size = UDim2.new(1 / 3, 12, 0, 8 + RARITY.visible * RARITY.row), Position = UDim2.new(1 / 3, 4, 0, 122), BackgroundColor3 = C.popup,
+	Size = UDim2.new(0.25, 44, 0, 8 + RARITY.visible * RARITY.row), Position = UDim2.new(0.75, -48, 0, POPUP_Y), BackgroundColor3 = C.popup,
 	Visible = false, ZIndex = 20,
 }, body)
 corner(dropFrame, 10)
 stroke(dropFrame, C.ash, 2)
-local dropPop = { frame = dropFrame, pos = UDim2.new(1 / 3, 4, 0, 122) }
+local dropPop = { frame = dropFrame, pos = UDim2.new(0.75, -48, 0, POPUP_Y) }   -- under the RARITY box (right end of the row)
 
 -- the list scrolls: only the first rows show until you drag/scroll down
 local dropScroll = mk("ScrollingFrame", {
@@ -1924,6 +2130,7 @@ do
 		end
 		refreshAutoUI(true)
 		saveSettings()
+		FX.log(L("l_mode", mode == "once" and L("a_once") or mode == "farm" and L("a_farm") or L("a_off")))
 		hidePopup(auto.pop)
 	end
 	onceBtn.MouseButton1Click:Connect(function() pick("once") end)
@@ -2153,6 +2360,11 @@ do
 		function() return auto.vipDelay end, function(v) auto.vipDelay = v end,
 		function() return auto.vipSec end, function(v) auto.vipSec = math.clamp(v, 5, 120) end)
 	D.pop.items = collect(frame)
+	-- GLASSY LAYOUT: the DELAYS box is no popup any more, it is the CONTROL tab (always open there)
+	frame.Parent = FX.tabs.ctrl.page
+	frame.Position = UDim2.new(0, 8, 0, 0)
+	frame.Visible = true
+	mk("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.new(0, 0, 0, 400), BackgroundTransparency = 1 }, FX.tabs.ctrl.page)   -- room under it when scrolled
 	-- the box text: "8s | 30s" (OFF for a switched-off delay)
 	auto.drawDelays = function()
 		local a = auto.delay and (auto.delaySec .. "s") or "OFF"
@@ -2161,17 +2373,148 @@ do
 		auto.dVal.TextSize = 14
 		auto.dVal.TextColor3 = (auto.delay or auto.vipDelay) and C.white or C.ash
 	end
-	-- the VIP gets the DELAYS box: row 1 becomes three boxes
+	-- the VIP gets the CONTROL tab (the DELAYS settings)
 	auto.layout = function()
 		local vip = ACC and ACC.isVip == true
-		local w = vip and UDim2.new(1 / 3, -3, 1, 0) or UDim2.new(0.5, -2, 1, 0)
-		auto.dBox.Visible = vip
-		auto.mjBox.Size, auto.ajBox.Size, auto.dBox.Size = w, w, w
-		if not vip and openPopup == D.pop then hidePopup(D.pop) end
+		auto.dBox.Visible = false
+		FX.setTabs(vip)
 		auto.drawDelays(); D.drawHide(); D.site.draw(false); D.vip.draw(false); D.min.draw(); D.dmin.draw()
 	end
-	auto.dVal.MouseButton1Click:Connect(function() D.drawHide(); D.site.draw(false); D.vip.draw(false); D.min.draw(); D.dmin.draw(); showPopup(D.pop) end)
 	auto.layout()
+end
+
+-- EGGS tab (Dec 24, 2026): a value per Secret / Eternal / Divine egg, for AUTO JOIN only.
+--   Default = the egg uses MIN JOIN (as before)    Never = AUTO JOIN skips it
+--   Any     = any value                             a value = AUTO JOIN takes it when it is worth that much or more
+-- An egg with its own value (Any / a value) also ignores SHOW MIN VALUE and RARITY for AUTO JOIN, so a weak egg you want
+-- is never skipped because of the farm's MIN JOIN. Tap an egg in the list, then a chip or the slider.
+do
+	local G = { rows = {}, sel = nil }
+	auto.eggUI = G
+	local page = FX.tabs.eggs.page
+	local ed = mk("Frame", { Size = UDim2.new(1, -16, 0, 112), Position = UDim2.new(0, 8, 0, 0), BackgroundColor3 = C.box }, page)
+	corner(ed, 9)
+	mk("UIStroke", { Color = C.line, Thickness = 2 }, ed)
+	G.name = mk("TextLabel", {
+		Size = UDim2.new(0.6, -12, 0, 20), Position = UDim2.new(0, 12, 0, 6), BackgroundTransparency = 1, Text = "",
+		TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+	}, ed)
+	G.val = mk("TextLabel", {
+		Size = UDim2.new(0.4, -12, 0, 20), Position = UDim2.new(0.6, 0, 0, 6), BackgroundTransparency = 1, Text = "",
+		TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right,
+	}, ed)
+	local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 34), BackgroundTransparency = 1 }, ed)
+	local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 6), BackgroundColor3 = C.track }, area)
+	corner(bar, 3)
+	G.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite }, bar)
+	corner(G.fill, 3)
+	for _, t in ipairs({ { "0", 0, 0 }, { "M", valueToPos(1e6), 0.5 }, { "B", valueToPos(1e9), 0.5 }, { "T", valueToPos(1e12), 0.5 }, { "Qa", 1, 1 } }) do
+		mk("TextLabel", {
+			Size = UDim2.new(0, 24, 0, 12), Position = UDim2.new(t[2], 0, 0, 16), AnchorPoint = Vector2.new(t[3], 0),
+			BackgroundTransparency = 1, Text = t[1], TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 9,
+		}, area)
+	end
+	G.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.white }, area)
+	corner(G.dot, 9)
+	local chips = mk("Frame", { Size = UDim2.new(1, -16, 0, 24), Position = UDim2.new(0, 8, 0, 80), BackgroundTransparency = 1 }, ed)
+	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
+	local CHIPS = { { "g_cdef", nil }, { "g_cnever", -1 }, { "g_cany", 0 }, { "10B", 1e10 }, { "50B", 5e10 }, { "100B", 1e11 }, { "250B", 2.5e11 }, { "1T", 1e12 } }
+	for i, c in ipairs(CHIPS) do
+		local b = mk("TextButton", {
+			Size = UDim2.new(1 / #CHIPS, -4, 1, 0), LayoutOrder = i, BackgroundColor3 = C.card, Text = c[1], TextColor3 = C.white,
+			Font = Enum.Font.GothamBold, TextSize = 10, AutoButtonColor = false, TextTruncate = Enum.TextTruncate.AtEnd,
+		}, chips)
+		if c[1]:sub(1, 2) == "g_" then I18N.bind(b, c[1]) end
+		corner(b, 6)
+		b.MouseButton1Click:Connect(function() G.set(c[2], true) end)
+	end
+	I18N.bind(mk("TextLabel", {
+		Size = UDim2.new(1, -16, 0, 26), Position = UDim2.new(0, 8, 0, 116), BackgroundTransparency = 1, Text = "",
+		TextColor3 = C.ash, Font = Enum.Font.Gotham, TextSize = 10, TextWrapped = true,
+		TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+	}, page), "g_hint")
+	local elist = mk("ScrollingFrame", {
+		Size = UDim2.new(1, -16, 1, -154), Position = UDim2.new(0, 8, 0, 146), BackgroundTransparency = 1, BorderSizePixel = 0,
+		ScrollBarThickness = 3, ScrollBarImageColor3 = C.ash, CanvasSize = UDim2.new(0, 0, 0, 0), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+	}, page)
+	mk("UIListLayout", { Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, elist)
+
+	-- what a value reads as, and its colour
+	G.text = function(v)
+		if v == nil then return L("g_def") .. " " .. fmt(auto.minValue), C.ash end
+		if v < 0 then return L("g_never"), Color3.fromRGB(235, 80, 80) end
+		if v == 0 then return L("g_any"), C.white end
+		return fmt(v) .. "+", C.white
+	end
+	local order = 0
+	for _, tier in ipairs({ "Divine", "Eternal", "Secret" }) do
+		local tc = (TIER_BADGE[tier] or {}).bg or C.white
+		order = order + 1
+		mk("TextLabel", {
+			Size = UDim2.new(1, -6, 0, 18), LayoutOrder = order, BackgroundTransparency = 1, Text = tier:upper(),
+			TextColor3 = tc, Font = Enum.Font.GothamBlack, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Left,
+		}, elist)
+		for _, name in ipairs(PET_LISTS[tier] or {}) do
+			order = order + 1
+			local r = mk("TextButton", { Size = UDim2.new(1, -6, 0, 28), LayoutOrder = order, BackgroundColor3 = C.card, Text = "", AutoButtonColor = false }, elist)
+			corner(r, 7)
+			mk("Frame", { Size = UDim2.new(0, 3, 0, 16), Position = UDim2.new(0, 6, 0.5, -8), BackgroundColor3 = tc, BorderSizePixel = 0 }, r)
+			mk("TextLabel", {
+				Size = UDim2.new(0.6, -16, 1, 0), Position = UDim2.new(0, 16, 0, 0), BackgroundTransparency = 1, Text = name,
+				TextColor3 = C.white, Font = Enum.Font.GothamBold, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+			}, r)
+			local val = mk("TextLabel", {
+				Size = UDim2.new(0.4, -10, 1, 0), Position = UDim2.new(0.6, 0, 0, 0), BackgroundTransparency = 1, Text = "",
+				TextColor3 = C.ash, Font = Enum.Font.GothamBlack, TextSize = 12, TextXAlignment = Enum.TextXAlignment.Right,
+			}, r)
+			G.rows[norm(name)] = { btn = r, val = val, name = name }
+			r.MouseButton1Click:Connect(function() G.sel = name; auto.drawEggs() end)
+		end
+	end
+	-- v: nil = Default, -1 = Never, 0 = Any, else a value. save = write the settings file now.
+	G.set = function(v, save)
+		if not G.sel then return end
+		auto.eggMin[norm(G.sel)] = v
+		auto.drawEggs()
+		if save then saveSettings() end
+	end
+	auto.drawEggs = function()
+		for k, r in pairs(G.rows) do
+			local t, c = G.text(auto.eggMin[k])
+			r.val.Text, r.val.TextColor3 = t, c
+			r.btn.BackgroundColor3 = (G.sel and norm(G.sel) == k) and C.select or C.card
+		end
+		if not G.sel then
+			G.name.Text, G.name.TextColor3, G.val.Text = L("g_pick"), C.ash, ""
+			G.fill.Size, G.dot.Position = UDim2.new(0, 0, 1, 0), UDim2.new(0, 0, 0, 9)
+			return
+		end
+		local v = auto.eggMin[norm(G.sel)]
+		G.name.Text = G.sel
+		G.name.TextColor3 = (TIER_BADGE[PET_TIER[norm(G.sel)]] or {}).bg or C.white
+		local t, c = G.text(v)
+		G.val.Text, G.val.TextColor3 = t, c
+		local p = math.clamp(v == nil and valueToPos(tonumber(auto.minValue) or 0) or (v < 0 and 0) or valueToPos(v), 0, 1)
+		G.fill.Size, G.dot.Position = UDim2.new(p, 0, 1, 0), UDim2.new(p, 0, 0, 9)
+		G.fill.BackgroundColor3 = (v == nil or v < 0) and C.ash or C.ashLite
+	end
+	-- the slider: drag to set the picked egg's value (far left = Any)
+	local dragging = false
+	local function fromX(x)
+		local w = area.AbsoluteSize.X
+		if w <= 0 or not G.sel then return end
+		G.set(posToValue(math.clamp((x - area.AbsolutePosition.X) / w, 0, 1)), false)
+	end
+	area.InputBegan:Connect(function(i)
+		if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = true; fromX(i.Position.X) end
+	end)
+	UIS.InputChanged:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then fromX(i.Position.X) end
+	end)
+	UIS.InputEnded:Connect(function(i)
+		if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then dragging = false; saveSettings() end
+	end)
+	auto.drawEggs()
 end
 
 autoVal.MouseButton1Click:Connect(function()
@@ -2203,6 +2546,13 @@ refreshAutoUI(false)
 local function setHub(text, bright)
 	ACC.connBad = (text == "RECONNECT" or text == "OFFLINE")
 	ACC.refreshStatus()
+	-- ACTIVITY: connection changes (once per change) and the start of a DELAY VIP hop
+	local k = (text == "LIVE" or text == "POLL") and "l_live" or text == "RECONNECT" and "l_lost" or text == "OFFLINE" and "l_off" or nil
+	if k and k ~= FX.hubLog then
+		FX.hubLog = k
+		FX.log(L(k), k ~= "l_live" and "#EB5050" or nil)
+	end
+	if text == "HOPPING 1" then FX.log(L("l_hop")) end
 end
 
 -- true once the shared "eggs disappear" deadline of this alert's session has passed
@@ -2235,9 +2585,10 @@ local function styleRobbed(e)
 	e.join.Active = vip
 end
 
-local function passes(a)
-	if (a.valueNum or 0) < filters.minValue then return false end
+local function passes(a, own)
 	if auto.hereOk and not auto.hereOk(a) then return false end   -- pet is not in YOUR server this cycle
+	if own then return true end   -- AUTO JOIN for an egg with its own EGGS value: SHOW MIN VALUE and RARITY don't count
+	if (a.valueNum or 0) < filters.minValue then return false end
 	local r = filters.rarity
 	if r == "RareTop" then
 		if not RARITY.top[a.tier] then return false end
@@ -2307,12 +2658,22 @@ local function joinServer(a)
 		target = { egg = a.egg, jobId = a.jobId, tier = a.tier }
 		saveTarget(a)
 		startMonitor()
+		FX.log(L("l_here", tostring(a.egg or "egg")))
 		return
 	end
 	saveTarget(a)
 	if auto.mode == "farm" then auto.farmCycle = math.max(auto.farmCycle or 0, auto.cycleOf(a)) end
 	do
 		local via = ACC.via or "game"
+		-- LAST JOIN + ACTIVITY (the file is written before the teleport, the next server reads it)
+		local nm = ((a.mutation and a.mutation ~= "") and (a.mutation .. " ") or "") .. tostring(a.egg or "egg")
+		FX.last = { egg = a.egg, jobId = a.jobId, placeId = tostring(a.placeId or ""), tier = a.tier, value = tonumber(a.valueNum) or tonumber(a.value) or 0,
+			mut = a.mutation, t = os.time(), cyc = auto.cycleOf(a) }
+		if type(writefile) == "function" then pcall(writefile, FX.LAST_FILE, HttpService:JSONEncode(FX.last)) end
+		FX.drawLast()
+		local tc = TIER_BADGE[a.tier]
+		FX.log(L(via == "auto" and "l_auto" or "l_join", nm, fmt(tonumber(a.valueNum) or 0)),
+			tc and ("#%02X%02X%02X"):format(math.floor(tc.bg.R * 255 + 0.5), math.floor(tc.bg.G * 255 + 0.5), math.floor(tc.bg.B * 255 + 0.5)) or nil)
 		ACC.via = nil
 		if a.id then task.spawn(function() ACC.call("POST", "/pv/site/join?" .. ACC.who(), { id = a.id, via = via, job = a.jobId }, ACC.token) end) end
 	end
@@ -2325,7 +2686,7 @@ local function joinServer(a)
 	local reloadUrl = (CONFIG.SCRIPT_URL ~= "" and CONFIG.SCRIPT_URL) or (type(env.EGG_SCRIPT_URL) == "string" and env.EGG_SCRIPT_URL) or ""
 	if q and reloadUrl ~= "" then
 		local tjson = HttpService:JSONEncode({ egg = a.egg, jobId = a.jobId, tier = a.tier })
-		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort, eggMin = auto.eggMin })
 		pcall(q, ('if getgenv().EGG_Q==game.JobId then return end getgenv().EGG_Q=game.JobId; getgenv().EGG_SCRIPT_URL="%s"; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_TARGET=game:GetService("HttpService"):JSONDecode([==[%s]==]); getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(reloadUrl, tjson, sjson, reloadUrl))
 	end
 
@@ -2340,7 +2701,15 @@ local function joinServer(a)
 	task.delay(12, function() joining = false end)
 end
 
+-- LAST JOIN: Rejoin (only while that egg's cycle is still on and you are somewhere else)
+FX.rejoin = function()
+	local J = FX.last
+	if not (J and J.jobId and tostring(J.placeId or "") ~= "") or J.jobId == game.JobId then return end
+	joinServer({ egg = J.egg, jobId = J.jobId, placeId = J.placeId, tier = J.tier, valueNum = tonumber(J.value) or 0, mutation = J.mut, cyc = tonumber(J.cyc) })
+end
+
 TeleportService.TeleportInitFailed:Connect(function(_, result, msg)
+	if joining then FX.log(L("l_fail") .. ": " .. tostring(result), "#EB5050") end
 	joining = false
 	setHub("FAILED", false)
 	if ACC.joinJob then   -- the radar keeps that server's eggs off the sites until it knows
@@ -2444,13 +2813,28 @@ do
 	end)
 end
 
+-- EGGS tab: the value set for this alert's pet (aliases count too), nil when it uses MIN JOIN
+auto.eggRule = function(a)
+	local m = auto.eggMin
+	if type(m) ~= "table" or not a then return nil end
+	local n = norm(a.egg)
+	if m[n] ~= nil then return tonumber(m[n]) end
+	for k, v in pairs(m) do
+		if sameEgg(n, k) then return tonumber(v) end
+	end
+	return nil
+end
+
 local function tryAutoJoin(a)
 	if not auto.on or joining or stopped or ACC.hopping or not auto.keyed() then return end
 	if not a or a.robbed or isExpired(a) or autoDone[a.jobId] then return end
 	if a.jobId == game.JobId then return end
 	if auto.secsLeft(a) < (tonumber(CONFIG.JOIN_CUTOFF) or 20) then return end   -- too late to steal anything
-	if (a.valueNum or 0) < auto.minValue then return end
-	if not passes(a) then return end
+	-- EGGS tab: the egg's own value wins over MIN JOIN (nil = MIN JOIN, -1 = never, 0 = any)
+	local own = auto.eggRule(a)
+	if own ~= nil and own < 0 then return end
+	if (a.valueNum or 0) < (own or auto.minValue) then return end
+	if not passes(a, own ~= nil) then return end
 	if ACC.meBlack and ACC.srvOf(a) == "Whitelist" then return end   -- can't join it: never auto-join
 	autoDone[a.jobId] = true
 	ACC.via = "auto"
@@ -2467,6 +2851,7 @@ auto.observe = function(a)
 	auto.on = true
 	saveSettings()
 	refreshAutoUI(true)
+	FX.log(L("l_rearm", tostring(a.egg or "egg")))
 end
 
 local function valueText(a)
@@ -3111,12 +3496,19 @@ FX.restore = function()
 	FX.mini.Visible = false
 	main.Visible = true
 	mainScale.Scale = 0.6
-	tween(mainScale, 0.3, { Scale = 1 }, Enum.EasingStyle.Back)
+	tween(mainScale, 0.3, { Scale = FX.fit() }, Enum.EasingStyle.Back)
+end
+-- FIT (Dec 24): the wider window shrinks to fit small (phone) screens. 1 = full size.
+FX.fit = function()
+	local cam = workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local w, h = main.Size.X.Offset, main.Size.Y.Offset
+	return math.clamp(math.min((vp.X - 16) / math.max(w, 1), (vp.Y - 16) / math.max(h, 1)), 0.45, 1)
 end
 -- RESIZE: drag the grip (dots) in the bottom-right corner of the window. The size is remembered.
 do
-	local SIZE_FILE = "PVFinder_size.json"
-	local MIN_W, MIN_H, MAX_W, MAX_H = 300, 340, 640, 900
+	local SIZE_FILE = "PVFinder_size_v2.json"   -- v2: the glassy window has its own size (the old one was 336 wide)
+	local MIN_W, MIN_H, MAX_W, MAX_H = 480, 360, 900, 900
 	local function setSize(w, h)
 		local cam = workspace.CurrentCamera
 		local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
@@ -3191,6 +3583,8 @@ I18N.hooks[#I18N.hooks + 1] = function()
 	syncCards()
 	local b = ACC.ban
 	if b and b.frame.Visible and b.kind then ACC.banner(b.kind, b.opts) end
+	pcall(FX.drawLast)
+	if auto.drawEggs then pcall(auto.drawEggs) end
 end
 
 btnMin.MouseButton1Click:Connect(FX.minimize)
@@ -3225,6 +3619,7 @@ task.spawn(function()
 			if not e.expired and isExpired(a) then styleExpired(e) end
 		end
 		ACC.refreshStatus()
+		pcall(FX.drawLast)   -- LAST JOIN: "x ago", and Rejoin goes away when that cycle ends
 		if FX.dot then FX.dot.BackgroundColor3 = (ACC.session and not ACC.connBad) and Color3.fromRGB(90, 255, 150) or C.ash end
 		local S = ACC.session
 		if S and not S.free and not S.unlimited and os.clock() >= S.expireClock and not ACC.rechecking then
@@ -3403,7 +3798,7 @@ ACC.hop = function(d)
 		local skip, try, list = {}, 0, nil
 		local q, url = queue_on_teleport or queueonteleport, CONFIG.SCRIPT_URL
 		if q and url ~= "" then
-			local s = HttpService:JSONEncode({ keep = true, autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+			local s = HttpService:JSONEncode({ keep = true, autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort, eggMin = auto.eggMin })
 			pcall(q, ('if getgenv().EGG_Q==game.JobId then return end getgenv().EGG_Q=game.JobId; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(s, url))
 		end
 		while not stopped do
@@ -3591,6 +3986,7 @@ do
 	local t = readTarget()
 	if t and t.egg and t.jobId and t.jobId == game.JobId then
 		target = t
+		FX.log(L("l_arrive", tostring(t.egg)))
 		-- arrived in the egg's server: Auto Join switches off (re-enable it when you are done)
 		if auto.on then
 			auto.on = false
@@ -3610,7 +4006,15 @@ do
 	local mainItems = collect(main)
 	setAlpha(mainItems, true)
 	fadeItems(mainItems, 0.3, false)
-	tween(mainScale, 0.38, { Scale = 1 }, Enum.EasingStyle.Back)
+	-- FIT: on a small screen the window is scaled down and kept on screen (it scales from its top-left corner)
+	local s = FX.fit()
+	local cam = workspace.CurrentCamera
+	local vp = cam and cam.ViewportSize or Vector2.new(1280, 720)
+	local ap = main.AbsolutePosition
+	if ap.X < 0 or ap.X + main.Size.X.Offset * s > vp.X or ap.Y < 0 or ap.Y + main.Size.Y.Offset * s > vp.Y then
+		main.Position = UDim2.new(0, math.max(8, math.floor((vp.X - main.Size.X.Offset * s) / 2)), 0, math.max(8, math.floor((vp.Y - main.Size.Y.Offset * s) / 2)))
+	end
+	tween(mainScale, 0.38, { Scale = s }, Enum.EasingStyle.Back)
 end
 
 -- looping animations (started once the window has faded in): travelling border shine, pulsing live dot,
@@ -3952,10 +4356,10 @@ ACC.build = function()
 	local dim = mk("TextButton", {
 		Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = C.black, BackgroundTransparency = 0.2,
 		Text = "", AutoButtonColor = false, ZIndex = 40, Visible = false,
-	}, body)
+	}, FX.shell)   -- over the whole window (sidebar + every tab), not just the JOIN page
 	local card = mk("Frame", {
-		Size = UDim2.new(1, -28, 0, 190), AnchorPoint = Vector2.new(0.5, 0.5),
-		Position = UDim2.new(0.5, 0, 0, 155), BackgroundColor3 = C.popup,
+		Size = UDim2.new(0, 320, 0, 190), AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = C.popup,
 	}, dim)
 	corner(card, 10)
 	stroke(card, C.ash, 2)
