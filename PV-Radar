@@ -1520,8 +1520,8 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 			local function flush()
 				if #run == 0 then return end
 				local half, ys = math.ceil(#run / 2), {y, y}
-				for k, r in ipairs(run) do
-					local c = k <= half and 1 or 2
+				for k, it in ipairs(run) do
+					local r, c = it.row, it.col or (k <= half and 1 or 2)   -- T:col(n) puts rows in a column of your choice (Dec 24)
 					if r.Visible then r.Position = UDim2.fromOffset(COLX[c], ys[c]) ys[c] += r.Size.Y.Offset end
 				end
 				y = math.max(ys[1], ys[2]) + 12
@@ -1532,7 +1532,7 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 					flush()
 					if it.row.Visible then it.row.Position = UDim2.fromOffset(24, y) y += it.row.Size.Y.Offset + 16 end
 				else
-					run[#run + 1] = it.row
+					run[#run + 1] = it
 				end
 			end
 			flush()
@@ -2049,7 +2049,7 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 		local ok, h = pcall(B[kind], inner, e)
 		if not ok then warn("[IMPACT] row " .. tostring(e.name) .. ": " .. tostring(h)) end
 		row.Size = UDim2.fromOffset(w, (ok and tonumber(h)) or ROW_H)
-		pg.items[#pg.items + 1] = {row = row, full = full}
+		pg.items[#pg.items + 1] = {row = row, full = full, col = self.col}
 		row:GetPropertyChangedSignal("Size"):Connect(pg.soon)
 		row:GetPropertyChangedSignal("Visible"):Connect(pg.soon)
 		if not full then
@@ -2066,7 +2066,8 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 	local function clean(s) return (tostring(s or ""):gsub("\u{200B}", "")) end
 	local EL = {}
 	EL.__index = EL
-	function EL:section(text) self.page = newPage(self.tab, clean(text)) end
+	function EL:section(text) self.page, self.col = newPage(self.tab, clean(text)), nil end
+	function EL:col(n) self.col = n end   -- the rows after this go in column n (1 = left, 2 = right); nil = split evenly
 	function EL:toggle(text, key, cb, d)
 		local name = clean(text)
 		addRow(self, "toggle", {name = name, desc = d, icon = iconFor(name, "toggle"), key = key, cb = cb})
@@ -6113,18 +6114,22 @@ end)
 	T = UI.tab("Control")
 	T:section("Delays")
 	T:label("These only do something when the radar says you are its VIP.")
+	-- each switch with its own settings right under it (Dec 24): left = Hide from site, Delay VIP; right = Delay site
+	T:col(1)
 	T:toggle("Hide from site", "hideSite", function(v) auto.hideSite = v == true; delaysChanged() end,
 		"New eggs of a server you join never go to the sites (or their History) that wave.")
-	T:toggle("Delay site", "delaySite", function(v) auto.delay = v == true; delaysChanged() end,
-		"Eggs worth the Delay site value or more reach the sites this many seconds after your panel. They still send.")
-	T:slider("Delay site seconds", "delaySec", 1, 300, 1, function(v) auto.delaySec = v; delaysChanged() end, "How long the sites wait for big eggs.", ST)
-	T:choice("Delay site value", "siteMin", PRE, function(o) local v = parse(o) if v then auto.siteMin = v; delaysChanged() end end,
-		"Eggs worth this or more get the Delay site wait.", ST)
 	T:choice("Hide value", "hideMin", PRE, function(o) local v = parse(o) if v then auto.delayMin = v; delaysChanged() end end,
 		"Hide from site hides eggs worth this much or more; cheaper eggs still reach the sites.", ST)
 	T:toggle("Delay VIP", "vipDelay", function(v) auto.vipDelay = v == true; delaysChanged() end,
 		"How long you stay after joining, then you hop. With Hide from site off, the sites get the egg after that.")
 	T:slider("Delay VIP seconds", "vipSec", 5, 120, 1, function(v) auto.vipSec = math.clamp(v, 5, 120); delaysChanged() end, "Seconds you stay before hopping.", ST)
+	T:col(2)
+	T:toggle("Delay site", "delaySite", function(v) auto.delay = v == true; delaysChanged() end,
+		"Eggs worth the Delay site value or more reach the sites this many seconds after your panel. They still send.")
+	T:slider("Delay site seconds", "delaySec", 1, 300, 1, function(v) auto.delaySec = v; delaysChanged() end, "How long the sites wait for big eggs.", ST)
+	T:choice("Delay site value", "siteMin", PRE, function(o) local v = parse(o) if v then auto.siteMin = v; delaysChanged() end end,
+		"Eggs worth this or more get the Delay site wait.", ST)
+	T:col(nil)
 
 	---------------------------------------------------------------- EGGS (a value per Secret / Eternal / Divine egg, for Auto join)
 	T = UI.tab("Eggs")
