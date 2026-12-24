@@ -770,6 +770,1341 @@ end
 
 local stopped = false
 
+-- ================================================================== IMPACT WINDOW (Dec 24, 2026)
+-- The Noble SPTS interface, 1:1: title bar, Home tiles, page pills, two-column rows, Active sidebar, toasts, embers.
+-- It lives sealed inside this function (its own locals), so the rest of the script keeps its 200-locals budget.
+-- The PV Finder features are put into it at the end of the script (see "IMPACT MENU").
+local IMP = (function()
+	local H = { insts = {}, conns = {}, alive = true }
+	local S = { Notify = true }
+	local HUI
+	do
+		local ok, h = pcall(function() return gethui and gethui() end)
+		HUI = (ok and h) or LocalPlayer:WaitForChild("PlayerGui")
+	end
+	local TS, RunS = TweenService, game:GetService("RunService")
+	local function conn(sig, f) local c = sig:Connect(function(...) pcall(f, ...) end) H.conns[#H.conns + 1] = c return c end
+	local function inst(cls, p, parent) local i = Instance.new(cls) for k, v in pairs(p or {}) do i[k] = v end if parent then i.Parent = parent end return i end
+----------------------------------------------------------------- IMPACT UI (the same interface as the Noble SPTS hub)
+-- window, title bar, Home tiles, page pills, two-column rows, the Active-functions sidebar, the hint line, sparks and embers.
+-- The menu further down still calls UI.tab(name) and T:section / toggle / slider / choice / input / button / label,
+-- so every feature works exactly as before; only how it is drawn changed.
+local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, actives = {}, boxes = {}, activeHeads = {}, activeN = 0}, nil
+;(function()
+	local TextService = game:GetService("TextService")
+	local V = {
+		gold = Color3.fromRGB(227, 189, 108), on = Color3.fromRGB(125, 101, 57), off = Color3.fromRGB(50, 40, 25),
+		window = Color3.fromRGB(26, 26, 26), dark = Color3.fromRGB(20, 20, 20), field = Color3.fromRGB(17, 17, 17),
+		card = Color3.fromRGB(38, 38, 38), hover = Color3.fromRGB(52, 52, 52), line = Color3.fromRGB(72, 72, 72),
+		edge = Color3.fromRGB(96, 92, 84), white = Color3.new(1, 1, 1), text = Color3.fromRGB(222, 219, 212), sub = Color3.fromRGB(186, 181, 170),
+	}
+	C.bg, C.side, C.card, C.stroke, C.text, C.muted = V.window, V.dark, V.card, V.line, V.text, V.sub
+	C.clay, C.accent2 = V.gold, V.on
+	C.primary, C.secondary = C.clay, C.accent2
+	local W, WH, TITLE_H, PAGES_H, SIDE_W = 1120, 680, 44, 68, 184
+	local PAGE_W, PAGE_H = W - SIDE_W - 20, WH - TITLE_H - PAGES_H - 20
+	local COL_W, ROW_H, FIELD_W, ICON_X = 412, 56, 190, 34
+	local FULL_W = COL_W * 2 + 36
+	local FONT, BOLD, LOGO, TSZ = Enum.Font.SourceSans, Enum.Font.SourceSansSemibold, Enum.Font.Merriweather, 20
+	local BOUNCE, RIGHT, CENTER = Enum.EasingStyle.Back, Enum.TextXAlignment.Right, Enum.TextXAlignment.Center
+	local HOME_CRUMB = "PV Finder"
+	local IMG_BANNER = "https://raw.githubusercontent.com/AsaiyaSCRIPTS/Ui-loadimage/main/IMPACT_banner.jpg"
+	local IMG_CROWN = "https://raw.githubusercontent.com/AsaiyaSCRIPTS/Ui-loadimage/main/IMPACT_crown.png"
+	local GOLD_SEQ = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(170, 115, 28)), ColorSequenceKeypoint.new(0.30, Color3.fromRGB(255, 200, 80)),
+		ColorSequenceKeypoint.new(0.48, Color3.fromRGB(255, 250, 228)), ColorSequenceKeypoint.new(0.62, Color3.fromRGB(255, 236, 170)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(170, 115, 28)),
+	})
+	local TAB_ICONS = {Join = "🥚", Control = "🎛", Eggs = "🐣", Account = "🔑"}
+	local PAGE_ICONS = {
+		["Egg list"] = "🥚", Filters = "🔎", ["Auto join"] = "⚡", Delays = "⏱", Divine = "🌟", Eternal = "💜", Secret = "❤", Key = "🔑", Display = "🖥",
+		Battle = "⚔", ["Mode queue"] = "📋", Story = "📖", Defeats = "🔁", Raid = "🐉", ["Boss rush"] = "⚡", ["Elemental rush"] = "🔥",
+		["Other bosses"] = "👹", ["PvP + dungeon"] = "🏟", ["Auto summon"] = "✨", Other = "🎲", Team = "👥", Levels = "📈", Growth = "🌱",
+		["Equip + upgrade"] = "🛡", ["Spare gear"] = "♻", Crests = "🔰", Eggs = "🥚", Pets = "🐾", Ramen = "🍜", Guild = "🏰", Tavern = "🍺",
+		Claims = "🎁", Shops = "🛒", Session = "📝", General = "⚙", Performance = "🖥", Server = "🌐", Changelog = "📜",
+	}
+	-- every row gets an icon like the Noble hub: matched from words in its name, else one per control type
+	local ROW_ICONS = {
+		{"reconnect", "📶"}, {"reload", "🔄"}, {"rejoin", "🔄"}, {"server hop", "🔀"}, {"small server", "🔽"}, {"full server", "🔼"}, {"server id", "🆔"},
+		{"unload", "⏏"}, {"stop every", "⛔"}, {"live panel", "📊"}, {"anti%-afk", "💤"}, {"notification", "🔔"}, {"3d", "🖥"},
+		{"specials", "💥"}, {"battle speed", "⏩"}, {"gear abilit", "⚙"}, {"effects", "✨"}, {"wave", "🌊"}, {"mode queue", "📋"}, {"order", "📋"}, {"names", "📋"},
+		{"story", "📖"}, {"difficulty", "🎚"}, {"repeat stage", "🔂"}, {"power", "💪"}, {"retry", "🔁"}, {"rest", "😴"}, {"revive", "💖"},
+		{"raid", "🐉"}, {"boss rush", "⚡"}, {"rush", "⚡"}, {"bank", "🏦"}, {"elemental", "🔥"}, {"world boss", "🌍"}, {"guild boss", "👹"},
+		{"secret", "🕵"}, {"arena shop", "🛒"}, {"arena", "🏟"}, {"opponent", "🎯"}, {"dungeon", "🗝"},
+		{"free summon", "🆓"}, {"summon animation", "⏭"}, {"summon", "✨"}, {"banner", "🚩"}, {"tier", "🏷"}, {"batch", "📦"}, {"gems", "💎"}, {"gem", "💎"},
+		{"mythic", "🌈"}, {"own", "🛑"}, {"team", "👥"}, {"new pulls", "🆕"}, {"level", "📈"}, {"who", "👤"}, {"scroll", "📜"},
+		{"awaken", "🌟"}, {"medal", "🏅"}, {"duplicate", "🧬"}, {"bond", "💞"}, {"skill", "🎯"},
+		{"equip best gear", "🛡"}, {"upgrade", "🔨"}, {"reforge", "⚒"}, {"ore", "⛏"}, {"salvage", "♻"}, {"crest", "🔰"},
+		{"beast", "🦖"}, {"hatch", "🥚"}, {"egg", "🥚"}, {"pet", "🐾"}, {"fuse", "🧬"}, {"sell", "💰"}, {"copies", "📑"}, {"shiny", "✨"},
+		{"meal", "🍜"}, {"cook", "🍳"}, {"eat", "🍜"}, {"join a guild", "🤝"}, {"guild id", "🆔"}, {"check%-in", "📅"}, {"donation", "💝"},
+		{"guild reward", "🎁"}, {"guild shop", "🛒"}, {"guild token", "🪙"}, {"tavern", "🍺"}, {"longest quest", "⏳"}, {"home", "🏠"},
+		{"claim rewards", "🎁"}, {"loot bag", "👝"}, {"gift", "🎁"}, {"tutorial", "📘"}, {"code", "🎟"}, {"shop", "🛒"}, {"keep", "🔒"},
+	}
+	local TYPE_ICONS = {toggle = "⚡", slider = "🎚", choice = "📋", input = "⌨", button = "▶"}
+	local function iconFor(name, kind)
+		local n = tostring(name):lower()
+		for _, p in ipairs(ROW_ICONS) do if n:find(p[1]) then return p[2] end end
+		return TYPE_ICONS[kind] or "⚡"
+	end
+	local FX = {g = 0.5, live = 0, spins = {}, tiles = {}, busy = false, dragging = false}
+
+	local function isPress(i) return i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch end
+	local function isMove(i) return i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch end
+	local function F(parent, x, y, w, h, color)
+		return inst("Frame", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundColor3 = color or V.window,
+			BackgroundTransparency = color and 0 or 1, BorderSizePixel = 0}, parent)
+	end
+	local function CR(o, r) return inst("UICorner", {CornerRadius = UDim.new(0, r)}, o) end
+	local function round(o) return inst("UICorner", {CornerRadius = UDim.new(1, 0)}, o) end
+	local function ST(o, color) return inst("UIStroke", {Color = color or V.line, Thickness = 1, ApplyStrokeMode = Enum.ApplyStrokeMode.Border}, o) end
+	local function TW(o, props, t, style, dir)
+		local tw = TS:Create(o, TweenInfo.new(t or 0.15, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out), props)
+		tw:Play()
+		return tw
+	end
+	local function TX(parent, str, x, y, w, h, o)
+		o = o or {}
+		return inst("TextLabel", {Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(w, h), BackgroundTransparency = 1, Text = tostring(str or ""),
+			TextColor3 = o.color or V.text, TextSize = o.size or TSZ, Font = o.font or FONT, RichText = o.rich == true,
+			TextXAlignment = o.align or Enum.TextXAlignment.Left, TextYAlignment = o.valign or Enum.TextYAlignment.Center,
+			TextWrapped = o.wrap == true, TextTruncate = o.wrap and Enum.TextTruncate.None or Enum.TextTruncate.AtEnd}, parent)
+	end
+	local function widthOf(str, size, font)
+		return math.ceil(TextService:GetTextSize(tostring(str or ""), size or TSZ, font or FONT, Vector2.new(4000, 200)).X)
+	end
+	local function glass(o, solid, radius)
+		o.BackgroundTransparency = solid + (1 - solid) * FX.g * 0.75
+		if radius then CR(o, radius) end
+		return o
+	end
+	local function box(parent, x, y, w, h)
+		local o = glass(F(parent, x, y, w, h, V.dark), 0.2, 14)
+		ST(o, V.line)
+		return o
+	end
+	local SPIN_SEQ = ColorSequence.new({ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 56, 32)), ColorSequenceKeypoint.new(0.38, Color3.fromRGB(125, 101, 57)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 240, 200)), ColorSequenceKeypoint.new(0.62, Color3.fromRGB(125, 101, 57)), ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 56, 32))})
+	local function spin(st)
+		st.Color = V.white
+		local g = inst("UIGradient", {Color = SPIN_SEQ}, st)
+		FX.spins[g] = true
+		return g
+	end
+	local function webImage(url, file, cb)
+		task.spawn(function()
+			local getasset = getcustomasset or getsynasset
+			local ok, id = pcall(function()
+				assert(getasset and writefile and isfile, "no file access")
+				local path = "IMPACT/" .. file
+				if typeof(makefolder) == "function" and typeof(isfolder) == "function" and not isfolder("IMPACT") then makefolder("IMPACT") end
+				if not isfile(path) then
+					local data = game:HttpGet(url)
+					assert(type(data) == "string" and #data > 1000, "download failed")
+					writefile(path, data)
+				end
+				return getasset(path)
+			end)
+			if H.alive and ok and id then pcall(cb, id) end
+		end)
+	end
+
+	----------------------------------------------------------------- screen, window, sparks
+	Gui = inst("ScreenGui", {Name = "IMPACT_" .. math.random(1e5, 1e6), ResetOnSpawn = false, IgnoreGuiInset = true, ZIndexBehavior = Enum.ZIndexBehavior.Sibling, DisplayOrder = 50}, HUI)
+	H.insts[#H.insts + 1] = Gui
+	Win = inst("Frame", {Name = "Window", Size = UDim2.fromOffset(W, WH), BackgroundColor3 = V.window, BorderSizePixel = 0, ClipsDescendants = true, Active = true, Visible = false}, Gui)
+	ST(Win, V.line)
+	CR(Win, 18)
+	FX.scale = inst("UIScale", {}, Win)
+	local function viewport() local cam = workspace.CurrentCamera return cam and cam.ViewportSize or Vector2.new(1920, 1080) end
+	do
+		local vp = viewport()
+		FX.scale.Scale = math.clamp(math.min(vp.X * 0.9 / W, vp.Y * 0.85 / WH), 0.3, 1.35)
+		Win.Position = UDim2.fromOffset((vp.X - W * FX.scale.Scale) / 2, (vp.Y - WH * FX.scale.Scale) / 2)
+	end
+	local function clampWindow(x, y)
+		local vp = viewport()
+		return math.clamp(x, 120 - W * FX.scale.Scale, vp.X - 120), math.clamp(y, 0, vp.Y - TITLE_H * FX.scale.Scale)
+	end
+
+	FX.layer = inst("Frame", {Name = "Sparks", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 500}, Gui)
+	pcall(function() FX.layer.Interactable = false end)
+	local function burst(obj, power, falling)
+		if not (H.alive and obj and obj.Parent) then return end
+		local p = obj
+		while p and p ~= Gui do
+			if p:IsA("GuiObject") and not p.Visible then return end
+			p = p.Parent
+		end
+		power = power or 1
+		local s, size = FX.scale.Scale, obj.AbsoluteSize
+		if size.X <= 0 or size.Y <= 0 then return end
+		local pos = obj.AbsolutePosition - FX.layer.AbsolutePosition
+		local cx, cy = pos.X + size.X / 2, pos.Y + size.Y / 2
+		local ring = inst("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(size.X, size.Y), BackgroundTransparency = 1, BorderSizePixel = 0}, FX.layer)
+		local rc = obj:FindFirstChildOfClass("UICorner")
+		if rc then inst("UICorner", {CornerRadius = rc.CornerRadius}, ring) end
+		local rs = inst("UIStroke", {Color = V.gold, Thickness = 2, Transparency = 0.2}, ring)
+		TW(ring, {Size = UDim2.fromOffset(size.X + 24 * s, size.Y + 24 * s)}, 0.45)
+		TW(rs, {Transparency = 1}, 0.45)
+		task.delay(0.5, function() ring:Destroy() end)
+		for _ = 1, math.floor(12 * power) do
+			if FX.live >= 120 then break end
+			FX.live += 1
+			local sz, life = (math.random() * 4 + 3) * s, math.random() * 0.5 + 0.45
+			local x, y = cx + (math.random() - 0.5) * size.X * 0.85, cy + (math.random() - 0.4) * size.Y * 0.5
+			local f = inst("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x, y), Size = UDim2.fromOffset(sz, sz), BorderSizePixel = 0,
+				BackgroundColor3 = math.random() < 0.3 and Color3.fromRGB(255, 165, 85) or Color3.fromRGB(255, 215, 130)}, FX.layer)
+			round(f)
+			TW(f, {Position = UDim2.fromOffset(x + (math.random() - 0.5) * 90 * s, y + (math.random() * 70 + 35) * power * s * (falling and 0.6 or -1))}, life, Enum.EasingStyle.Sine)
+			TW(f, {Size = UDim2.fromOffset(1, 1), BackgroundTransparency = 1}, life, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			task.delay(life + 0.05, function() f:Destroy() FX.live -= 1 end)
+		end
+	end
+	local function pic(parent, what, cx, cy, size)
+		what = tostring(what or "⚡")
+		local o
+		if what:find("^rbx") or what:find("^https?://") or what:find("^content") then
+			o = inst("ImageLabel", {Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(size * 1.2, size * 1.2),
+				BackgroundTransparency = 1, Image = what, ScaleType = Enum.ScaleType.Fit}, parent)
+		else
+			o = inst("TextLabel", {Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(cx, cy), Size = UDim2.fromOffset(size * 1.5, size * 1.5),
+				BackgroundTransparency = 1, Text = what, TextSize = size, Font = Enum.Font.GothamMedium, TextColor3 = V.white}, parent)
+		end
+		return o, inst("UIScale", {}, o)
+	end
+	local function button(parent, str, x, y, w, h, onClick)
+		local b = inst("TextButton", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + w / 2, y + h / 2), Size = UDim2.fromOffset(w, h), BackgroundColor3 = V.window,
+			BorderSizePixel = 0, AutoButtonColor = false, Text = str, TextColor3 = V.white, TextSize = TSZ, Font = FONT}, parent)
+		glass(b, 0.1, 10)
+		local st, sc = ST(b, V.edge), inst("UIScale", {}, b)
+		b.MouseEnter:Connect(function() TW(b, {BackgroundColor3 = V.hover}) TW(st, {Color = V.gold}) TW(sc, {Scale = 1.04}, 0.2, BOUNCE) end)
+		b.MouseLeave:Connect(function() TW(b, {BackgroundColor3 = V.window}) TW(st, {Color = V.edge}) TW(sc, {Scale = 1}, 0.2) end)
+		b.MouseButton1Down:Connect(function() TW(sc, {Scale = 0.92}, 0.07) end)
+		b.MouseButton1Up:Connect(function() TW(sc, {Scale = 1}, 0.3, BOUNCE) end)
+		b.MouseButton1Click:Connect(function() burst(b, 1) end)
+		if onClick then b.MouseButton1Click:Connect(onClick) end
+		return b
+	end
+	local function line(parent, x1, y1, x2, y2, color, thick)
+		local dx, dy = x2 - x1, y2 - y1
+		return inst("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset((x1 + x2) / 2, (y1 + y2) / 2),
+			Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy) + thick * 0.6, thick), Rotation = math.deg(math.atan2(dy, dx)), BackgroundColor3 = color, BorderSizePixel = 0}, parent)
+	end
+	local GLYPHS = {back = {{15, 5, 8, 12, 15, 19}}, close = {{6, 6, 18, 18}, {18, 6, 6, 18}}, minus = {{5, 12, 19, 12}}}
+	local function glyph(parent, key, x, y, size, color, thick)
+		local k, b = size / 24, F(parent, x, y, size, size)
+		for _, l in ipairs(GLYPHS[key] or {}) do
+			for i = 1, #l - 2, 2 do line(b, l[i] * k, l[i + 1] * k, l[i + 2] * k, l[i + 3] * k, color or V.text, thick or 1.6) end
+		end
+		return b
+	end
+	local function arrow(parent, x, y, color) for i = 0, 4 do F(parent, x + i, y + i, 10 - i * 2, 1.5, color) end end
+
+	----------------------------------------------------------------- background: banner picture + rising embers
+	do
+		local banner = inst("ImageLabel", {Name = "Banner", Size = UDim2.fromOffset(W, WH), BackgroundTransparency = 1, ScaleType = Enum.ScaleType.Crop, ImageTransparency = 1, ZIndex = 0}, Win)
+		CR(banner, 18)
+		webImage(IMG_BANNER, "IMPACT_banner.jpg", function(id) banner.Image = id TW(banner, {ImageTransparency = 0.55}, 0.8) end)
+		local layer = inst("Frame", {Name = "Embers", Size = UDim2.fromOffset(W, WH), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0}, Win)
+		local parts = {}
+		local function rnd(a, b) return a + math.random() * (b - a) end
+		local function respawn(p)
+			p.t, p.life, p.x, p.y = 0, rnd(6, 12), rnd(0, W), rnd(WH * 0.5, WH + 10)
+			p.speed, p.drift, p.phase, p.sway, p.size = rnd(28, 66), rnd(-6, 6), rnd(0, 6.3), rnd(6, 22), rnd(2.5, 6)
+			p.f.BackgroundColor3 = math.random() < 0.35 and Color3.fromRGB(255, math.random(135, 180), 80) or Color3.fromRGB(235, 195, 110)
+		end
+		for i = 1, 34 do
+			local f = inst("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0}, layer)
+			round(f)
+			parts[i] = {f = f}
+			respawn(parts[i])
+			parts[i].t = rnd(0, parts[i].life)
+		end
+		local waited, t = 0, 0
+		conn(RunS.Heartbeat, function(dt)
+			waited += dt
+			if waited < 1 / 31 then return end
+			dt, waited = math.min(waited, 0.1), 0
+			t += dt
+			if FX.bubble and FX.bubble.Visible and FX.bubbleIcon then
+				FX.bubbleIcon.Position = UDim2.fromOffset(36, 36 + math.sin(t * 2.2) * 4)
+				FX.bubbleIcon.Rotation = math.sin(t * 1.4) * 7
+			end
+			for g in pairs(FX.spins) do
+				if not g:IsDescendantOf(Gui) then FX.spins[g] = nil elseif g.Enabled then g.Rotation = (t * 130) % 360 end
+			end
+			if not Win.Visible or FX.busy then return end
+			for _, p in ipairs(parts) do
+				p.t += dt
+				if p.t >= p.life then respawn(p) end
+				local k = p.t / p.life
+				local y = p.y - p.speed * p.t
+				local a = math.min(k / 0.12, 1) * (1 - math.max((k - 0.4) / 0.6, 0)) * math.clamp((y - TITLE_H) / 120, 0, 1)
+				local sz = p.size * (1 - 0.4 * k)
+				p.f.Position = UDim2.fromOffset(p.x + p.drift * p.t + math.sin(p.phase + p.t * 1.4) * p.sway, y)
+				p.f.Size = UDim2.fromOffset(sz, sz)
+				p.f.BackgroundTransparency = 1 - a * 0.75
+			end
+			if FX.shimmer then FX.shimmer.Offset = Vector2.new((t * 0.55) % 3 - 1.5, 0) end
+			if FX.crown then FX.crown.Rotation = math.sin(t * 1.6) * 8 end
+			for i, o in ipairs(FX.tiles) do
+				if not o.hot then o.icon.Position = UDim2.fromOffset(o.x, o.y + math.sin(t * 2 - i * 0.6) * 3) end
+			end
+		end)
+	end
+
+	----------------------------------------------------------------- overlay, confirm box, description popup
+	local overlay = inst("TextButton", {Name = "Overlay", Size = UDim2.fromOffset(W, WH), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
+		Text = "", AutoButtonColor = false, BorderSizePixel = 0, Visible = false, ZIndex = 50}, Win)
+	CR(overlay, 18)
+	local overlayClosed
+	function UI.closeOverlay()
+		if not overlay.Visible then return end
+		overlay.Visible = false
+		overlay:ClearAllChildren()
+		CR(overlay, 18)
+		local f = overlayClosed
+		overlayClosed, UI.dialogOpen = nil, false
+		if f then pcall(f) end
+	end
+	function UI.openOverlay(dim, onClosed)
+		if overlay.Visible then UI.closeOverlay() end
+		overlay.BackgroundTransparency = 1
+		if dim then TW(overlay, {BackgroundTransparency = 0.45}, 0.2) end
+		overlay.Visible = true
+		overlayClosed = onClosed
+	end
+	overlay.MouseButton1Click:Connect(function() if not UI.dialogOpen then UI.closeOverlay() end end)
+	function UI.confirm(title, sub, yes, fn)
+		if not H.alive then return end
+		UI.openOverlay(true)
+		UI.dialogOpen = true
+		local b = F(overlay, W / 2, WH / 2, 460, 180, V.window)
+		b.AnchorPoint, b.Active = Vector2.new(0.5, 0.5), true
+		CR(b, 16)
+		spin(ST(b, V.line))
+		TW(inst("UIScale", {Scale = 0.7}, b), {Scale = 1}, 0.3, BOUNCE)
+		TX(b, title, 24, 18, 412, 30, {size = 25, font = BOLD, color = V.white})
+		TX(b, sub, 24, 50, 412, 54, {color = V.sub, wrap = true, valign = Enum.TextYAlignment.Top})
+		button(b, "Cancel", 196, 120, 110, 40, function() UI.closeOverlay() end)
+		button(b, yes or "Yes", 326, 120, 110, 40, function() UI.closeOverlay() task.spawn(fn) end)
+	end
+	function UI.descPopup(e)
+		local d = (e._desc and e._desc.Text ~= "" and e._desc.Text) or e.desc or ""
+		if d == "" or Win:FindFirstChild("IMPACT_DescPopup") then return end
+		local dim = inst("TextButton", {Name = "IMPACT_DescPopup", Size = UDim2.fromScale(1, 1), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1,
+			Text = "", AutoButtonColor = false, ZIndex = 60}, Win)
+		CR(dim, 18)
+		TW(dim, {BackgroundTransparency = 0.45}, 0.25)
+		local PW, P = 560, 22
+		local th = math.ceil(TextService:GetTextSize(d, 19, FONT, Vector2.new(PW - P * 2, 4000)).Y)
+		local PH = P + 30 + 12 + th + 14 + 20 + P
+		local panel = inst("TextButton", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(PW, PH),
+			BackgroundColor3 = V.dark, Text = "", AutoButtonColor = false, ZIndex = 61}, dim)
+		CR(panel, 16)
+		ST(panel, V.gold)
+		local sc = inst("UIScale", {Scale = 0.3}, panel)
+		TW(sc, {Scale = 1}, 0.35, BOUNCE)
+		pic(panel, e.icon or "⚡", P + 12, P + 15, 22)
+		TX(panel, tostring(e.name or ""), P + 34, P, PW - P * 2 - 34, 30, {size = 22, font = BOLD, color = V.gold})
+		TX(panel, d, P, P + 42, PW - P * 2, th, {size = 19, color = V.text, wrap = true, valign = Enum.TextYAlignment.Top})
+		TX(panel, "Press anywhere to close", P, PH - P - 20, PW - P * 2, 20, {size = 15, color = V.sub, align = CENTER})
+		for _, o in ipairs(panel:GetDescendants()) do if o:IsA("GuiObject") then o.ZIndex = 62 end end
+		local closing = false
+		local function close()
+			if closing then return end
+			closing = true
+			TW(sc, {Scale = 0.3}, 0.18, BOUNCE, Enum.EasingDirection.In)
+			TW(dim, {BackgroundTransparency = 1}, 0.2)
+			task.delay(0.2, function() dim:Destroy() end)
+		end
+		dim.MouseButton1Click:Connect(close)
+		panel.MouseButton1Click:Connect(close)
+	end
+
+	----------------------------------------------------------------- title bar: crown, [IMPACT], crumb, minimize, close, drag, resize
+	local crumb
+	do
+		local bar = F(Win, 0, 0, W, TITLE_H)
+		bar.Name, bar.Active = "TitleBar", true
+		local logo = "[IMPACT]"
+		local lw = math.max(widthOf(logo, 23, LOGO), 108)
+		FX.crown = pic(bar, "👑", 28, TITLE_H / 2, 22)
+		webImage(IMG_CROWN, "IMPACT_crown.png", function(id)
+			if FX.crown then FX.crown:Destroy() end
+			FX.crown = pic(bar, id, 28, TITLE_H / 2, 28)
+		end)
+		local title = TX(bar, logo, 50, 0, lw, TITLE_H - 2, {size = 23, font = LOGO, color = V.white})
+		title.TextTruncate = Enum.TextTruncate.None
+		FX.shimmer = inst("UIGradient", {Color = GOLD_SEQ, Rotation = 15}, title)
+		crumb = TX(bar, HOME_CRUMB, 50 + lw + 10, 0, 640, TITLE_H, {color = V.sub})
+		local function small(key, x, fn)
+			local b = inst("TextButton", {Name = key == "minus" and "MinimizeButton" or "CloseButton", Position = UDim2.fromOffset(x, 6), Size = UDim2.fromOffset(38, 34),
+				BackgroundColor3 = V.hover, BackgroundTransparency = 1, BorderSizePixel = 0, AutoButtonColor = false, Text = ""}, bar)
+			CR(b, 10)
+			glyph(b, key, 10, 8, 18, V.text, 1.5)
+			b.MouseEnter:Connect(function() b.BackgroundTransparency = 0 end)
+			b.MouseLeave:Connect(function() b.BackgroundTransparency = 1 end)
+			b.MouseButton1Click:Connect(fn)
+		end
+		small("minus", W - 96, function() UI.minimize(true) end)
+		small("close", W - 52, function()
+			UI.confirm("Do you want to Unload the Script?", "This stops everything it was doing and closes the UI.", "Unload", function() if H.Unload then H.Unload() end end)
+		end)
+
+		-- drag: a gold outline follows the mouse, the window glides there when you let go
+		local ghost = inst("Frame", {Name = "DragBox", Size = UDim2.fromOffset(W, WH), BackgroundColor3 = V.gold, BackgroundTransparency = 0.92, BorderSizePixel = 0, Visible = false, ZIndex = 400}, Gui)
+		CR(ghost, 18)
+		local edge = ST(ghost)
+		edge.Thickness = 3
+		spin(edge)
+		pcall(function() ghost.Interactable = false end)
+		local ghostScale = inst("UIScale", {}, ghost)
+		local from, start
+		bar.InputBegan:Connect(function(i) if isPress(i) and not FX.busy then from, start = i.Position, Win.Position end end)
+		conn(UIS.InputChanged, function(i)
+			if not (from and isMove(i)) then return end
+			local d = i.Position - from
+			if not FX.dragging then
+				if math.abs(d.X) + math.abs(d.Y) < 6 then return end
+				FX.dragging = true
+				ghostScale.Scale = FX.scale.Scale
+				ghost.BackgroundTransparency, edge.Transparency, ghost.Visible = 0.92, 0, true
+			end
+			ghost.Position = UDim2.fromOffset(clampWindow(start.X.Offset + d.X, start.Y.Offset + d.Y))
+		end)
+		conn(UIS.InputEnded, function(i)
+			if not (from and isPress(i)) then return end
+			from = nil
+			if not FX.dragging then return end
+			FX.dragging, FX.busy = false, true
+			TW(Win, {Position = ghost.Position}, 0.3, Enum.EasingStyle.Quint)
+			TW(ghost, {BackgroundTransparency = 1}, 0.3)
+			TW(edge, {Transparency = 1}, 0.3)
+			task.delay(0.32, function() ghost.Visible, FX.busy = false, false end)
+		end)
+
+		-- resize from the bottom-right corner
+		local grip = inst("TextButton", {Name = "Resize", Position = UDim2.fromOffset(W - 25, WH - 25), Size = UDim2.fromOffset(22, 22), BackgroundTransparency = 1,
+			Text = "", AutoButtonColor = false, ZIndex = 20}, Win)
+		line(grip, 8, 18, 18, 8, V.edge, 1.5)
+		line(grip, 14, 18, 18, 14, V.edge, 1.5)
+		local resizing = false
+		grip.InputBegan:Connect(function(i) if isPress(i) then resizing = true end end)
+		conn(UIS.InputChanged, function(i)
+			if resizing and isMove(i) then FX.scale.Scale = math.clamp((i.Position.X - Win.AbsolutePosition.X) / W, 0.3, 2) end
+		end)
+		conn(UIS.InputEnded, function(i) if isPress(i) then resizing = false end end)
+	end
+
+	----------------------------------------------------------------- minimize into the floating crown bubble
+	local bubble = inst("TextButton", {Name = "ShowHub", Size = UDim2.fromOffset(72, 72), Position = UDim2.fromOffset(24, 70), BackgroundTransparency = 1, BorderSizePixel = 0,
+		AutoButtonColor = false, Text = "", Visible = false, Active = true, ZIndex = 60}, Gui)
+	local bubblePop = inst("UIScale", {}, bubble)
+	FX.bubble, FX.bubbleIcon = bubble, pic(bubble, "👑", 36, 36, 46)
+	webImage(IMG_CROWN, "IMPACT_crown.png", function(id)
+		if FX.bubbleIcon then FX.bubbleIcon:Destroy() end
+		FX.bubbleIcon = pic(bubble, id, 36, 36, 60)
+	end)
+	local badge = F(bubble, 48, 2, 24, 22, V.on)
+	badge.ZIndex = 62
+	CR(badge, 11)
+	local bubbleCount = TX(badge, "0", 0, 0, 24, 21, {size = 17, font = BOLD, color = V.white, align = CENTER})
+	bubbleCount.ZIndex = 63
+
+	local back, backScale
+	local function resize(pos, s, t, style, dir, done)
+		FX.busy = true
+		local kids = {}
+		for _, o in ipairs(Win:GetChildren()) do
+			if o:IsA("GuiObject") and o.Visible and o.Name ~= "Banner" then kids[#kids + 1] = o o.Visible = false end
+		end
+		TW(Win, {Position = pos}, t, style, dir)
+		TW(FX.scale, {Scale = s}, t, style, dir)
+		task.delay(t + 0.03, function()
+			if not H.alive then return end
+			for _, o in ipairs(kids) do o.Visible = true end
+			FX.busy = false
+			if FX.settle then FX.settle() end
+			if done then done() end
+		end)
+	end
+	function UI.minimize(on)
+		if not H.alive or FX.busy or FX.dragging or on ~= Win.Visible then return end
+		UI.closeOverlay()
+		local b = bubble.Position
+		local spot = UDim2.fromOffset(b.X.Offset + 30, b.Y.Offset + 30)
+		if on then
+			back, backScale = Win.Position, FX.scale.Scale
+			resize(spot, 0.05, 0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.In, function()
+				Win.Visible, bubble.Visible = false, true
+				Win.Position, FX.scale.Scale = back, backScale
+				bubblePop.Scale = 0
+				TW(bubblePop, {Scale = 1}, 0.4, BOUNCE)
+				burst(bubble, 1)
+			end)
+		else
+			back, backScale = back or Win.Position, backScale or FX.scale.Scale
+			bubble.Visible = false
+			Win.Position, FX.scale.Scale, Win.Visible = spot, 0.05, true
+			local vp = viewport()
+			local tx = math.clamp(back.X.Offset, -W * backScale + 120, vp.X - 120)
+			local ty = math.clamp(back.Y.Offset, 0, vp.Y - 40)
+			resize(UDim2.fromOffset(tx, ty), backScale, 0.4, Enum.EasingStyle.Quint, Enum.EasingDirection.Out, function() if FX.arrive then FX.arrive() end end)
+		end
+	end
+	conn(Win:GetPropertyChangedSignal("Visible"), function() if Win.Visible then bubble.Visible = false end end)
+	do
+		local from, start, moved
+		bubble.InputBegan:Connect(function(i) if isPress(i) then from, start, moved = i.Position, bubble.Position, false end end)
+		conn(UIS.InputChanged, function(i)
+			if not (from and isMove(i)) then return end
+			local d = i.Position - from
+			if not moved and math.abs(d.X) + math.abs(d.Y) < 6 then return end
+			moved = true
+			local vp = viewport()
+			bubble.Position = UDim2.fromOffset(math.clamp(start.X.Offset + d.X, 0, vp.X - 72), math.clamp(start.Y.Offset + d.Y, 0, vp.Y - 72))
+		end)
+		conn(UIS.InputEnded, function(i)
+			if not (from and isPress(i)) then return end
+			from = nil
+			if not moved then UI.minimize(false) end
+		end)
+	end
+
+	----------------------------------------------------------------- Home + tab view, the page-bar box and the Active-functions sidebar
+	local home = F(Win, 0, TITLE_H, W, WH - TITLE_H)
+	home.Name = "Home"
+	local tabView = F(Win, 0, TITLE_H, W, WH - TITLE_H)
+	tabView.Name, tabView.Visible = "Tabs", false
+	box(tabView, 12, 6, W - 24, PAGES_H - 6)
+	do
+		local backBtn = inst("TextButton", {Name = "HomeButton", Position = UDim2.fromOffset(12, 3), Size = UDim2.fromOffset(SIDE_W - 12, PAGES_H), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, tabView)
+		glyph(backBtn, "back", 14, PAGES_H / 2 - 9, 18, V.text, 1.6)
+		local l = TX(backBtn, "Home", 42, 0, 100, PAGES_H)
+		backBtn.MouseEnter:Connect(function() l.TextColor3 = V.white end)
+		backBtn.MouseLeave:Connect(function() l.TextColor3 = V.text end)
+		backBtn.MouseButton1Click:Connect(function() if FX.openTab then FX.openTab(nil) end end)
+	end
+	F(tabView, SIDE_W, 18, 1, 38, V.line)
+
+	local side = box(tabView, 12, PAGES_H + 8, 172, WH - TITLE_H - PAGES_H - 20)
+	TX(side, "Active functions", 12, 10, 124, 24, {size = 18, font = BOLD, color = V.white}).TextTruncate = Enum.TextTruncate.None
+	local activeCount = TX(side, "0", 134, 10, 27, 24, {size = 19, color = V.gold, align = RIGHT})
+	local activeNone = TX(side, "😴  Nothing is on", 12, 40, 150, 24, {color = V.sub})
+	local activeList = inst("ScrollingFrame", {Name = "ActiveList", Position = UDim2.fromOffset(0, 42), Size = UDim2.fromOffset(172, WH - TITLE_H - PAGES_H - 20 - 50), BackgroundTransparency = 1,
+		BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = V.edge, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y}, side)
+	function UI.refreshActive()
+		if not H.alive then return end
+		local n, y = 0, 3
+		local groups, order = {}, {}
+		for _, a in ipairs(UI.actives) do
+			local ok, isOn = pcall(function() return a.entry._get and a.entry._get() end)
+			if ok and isOn then
+				if not groups[a.tab] then groups[a.tab] = {} order[#order + 1] = a.tab end
+				table.insert(groups[a.tab], a)
+			else
+				local b = UI.boxes[a.entry]
+				if b then
+					UI.boxes[a.entry] = nil
+					b.Name = "Leaving"
+					TW(b, {Position = UDim2.fromOffset(-SIDE_W, b.Position.Y.Offset)}, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+					task.delay(0.22, function() b:Destroy() end)
+				end
+			end
+		end
+		for tab, h in pairs(UI.activeHeads) do if not groups[tab] then h.Visible = false end end
+		for _, tab in ipairs(order) do
+			local head = UI.activeHeads[tab]
+			if not head then
+				head = TX(activeList, "[" .. tostring(tab) .. "]", 12, y, 140, 24, {size = 17, font = BOLD, color = V.gold})
+				head.Name = "Head_" .. tostring(tab)
+				UI.activeHeads[tab] = head
+			end
+			local hp = UDim2.fromOffset(12, y)
+			if not head.Visible then head.Position, head.Visible = hp, true elseif head.Position ~= hp then TW(head, {Position = hp}, 0.25) end
+			y += 28
+			for _, a in ipairs(groups[tab]) do
+				local b = UI.boxes[a.entry]
+				local pos = UDim2.fromOffset(10, y)
+				if b then
+					if b.Position ~= pos then TW(b, {Position = pos}, 0.25) end
+				else
+					b = inst("TextButton", {Name = "Active_" .. tostring(a.entry.name), Position = UDim2.fromOffset(-SIDE_W, y), Size = UDim2.fromOffset(150, 52), BackgroundColor3 = V.card,
+						BorderSizePixel = 0, AutoButtonColor = false, Text = ""}, activeList)
+					UI.boxes[a.entry] = b
+					glass(b, 0.1, 12)
+					spin(ST(b, V.edge))
+					local _, ip = pic(b, a.entry.icon or "⚡", 20, 26, 19)
+					TX(b, a.entry.name, 38, 6, 106, 21, {size = 18, color = V.white})
+					TX(b, a.page or a.tab, 38, 26, 106, 18, {size = 16, color = V.sub}).Name = "Sub"
+					b.MouseEnter:Connect(function() TW(b, {BackgroundColor3 = V.hover}) TW(ip, {Scale = 1.25}, 0.3, BOUNCE) end)
+					b.MouseLeave:Connect(function() TW(b, {BackgroundColor3 = V.card}) TW(ip, {Scale = 1}) end)
+					b.MouseButton1Click:Connect(function() burst(b, 0.8) if FX.goTo then task.spawn(FX.goTo, a) end end)
+					TW(b, {Position = pos}, 0.35, BOUNCE)
+				end
+				n += 1
+				y += 60
+			end
+		end
+		activeList.CanvasSize = UDim2.fromOffset(0, y + 6)
+		activeCount.Text, bubbleCount.Text = tostring(n), tostring(n)
+		activeNone.Visible = n == 0
+		if n ~= UI.activeN then
+			UI.activeN = n
+			activeCount.TextSize = 28
+			TW(activeCount, {TextSize = 19}, 0.35)
+		end
+	end
+	-- keep switches, sliders and dropdowns in step with the settings (features can change them, e.g. "Stop every auto feature")
+	task.spawn(function()
+		while H.alive do
+			task.wait(1)
+			for _, f in ipairs(UI.refresh) do pcall(f) end
+			pcall(UI.refreshActive)
+		end
+	end)
+
+	----------------------------------------------------------------- Home: tiles, "Your stats", "Latest"
+	local BW = W - 32
+	local TH_ = 108
+	local tileList = inst("ScrollingFrame", {Name = "Tabs", Size = UDim2.fromOffset(BW - 4, 252), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 0,
+		ScrollBarImageColor3 = V.gold, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y}, box(home, 16, 12, BW, 252))
+	local function layoutTiles()
+		local n = #FX.tiles
+		local per = n > 8 and 5 or 4
+		local TW_ = (BW - 24 - (per - 1) * 12 - (n > 10 and 8 or 0)) / per
+		for i, o in ipairs(FX.tiles) do
+			local col, rw = (i - 1) % per, (i - 1) // per
+			o.b.Position = UDim2.fromOffset(12 + col * (TW_ + 12) + TW_ / 2, 12 + rw * (TH_ + 12) + TH_ / 2)
+			o.b.Size = UDim2.fromOffset(TW_, TH_)
+			o.label.Size = UDim2.fromOffset(TW_ - 34, 28)
+		end
+		tileList.CanvasSize = UDim2.fromOffset(0, math.ceil(n / per) * (TH_ + 12) + 12)
+		tileList.ScrollBarThickness = n > 10 and 5 or 0
+	end
+	local function addTile(name, icon, run)
+		local b = inst("TextButton", {Name = "Tile_" .. name, AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(200, TH_), BackgroundColor3 = V.card, BorderSizePixel = 0,
+			AutoButtonColor = false, Text = ""}, tileList)
+		glass(b, 0.1, 12)
+		local st, sc = ST(b, V.line), inst("UIScale", {}, b)
+		local glow = spin(st)
+		glow.Enabled, st.Color = false, V.line
+		local o, popS = pic(b, icon or "⚡", 42, 38, 38)
+		local tile = {icon = o, x = 42, y = 38, sc = sc, b = b}
+		tile.label = TX(b, name, 18, TH_ - 42, 166, 28, {size = 24, font = BOLD, color = V.white})
+		FX.tiles[#FX.tiles + 1] = tile
+		b.MouseEnter:Connect(function()
+			tile.hot = true
+			glow.Enabled, st.Color = true, V.white
+			TW(b, {BackgroundColor3 = V.hover})
+			TW(sc, {Scale = 1.04}, 0.25, BOUNCE)
+			TW(popS, {Scale = 1.25}, 0.3, BOUNCE)
+			o.Rotation = -16
+			TW(o, {Rotation = 0}, 0.7, Enum.EasingStyle.Elastic)
+		end)
+		b.MouseLeave:Connect(function()
+			tile.hot = false
+			glow.Enabled, st.Color = false, V.line
+			TW(b, {BackgroundColor3 = V.card})
+			TW(sc, {Scale = 1})
+			TW(popS, {Scale = 1})
+		end)
+		b.MouseButton1Down:Connect(function() TW(sc, {Scale = 0.94}, 0.07) end)
+		b.MouseButton1Click:Connect(function() burst(b, 1.6) run() end)
+		layoutTiles()
+	end
+	function FX.arrive()
+		if not (home.Visible and Win.Visible) then return end
+		for i, o in ipairs(FX.tiles) do
+			o.sc.Scale = 0.6
+			task.delay(i * 0.04, function() TW(o.sc, {Scale = 1}, 0.4, BOUNCE) end)
+		end
+	end
+	local CW = (BW - 12) / 2 - 32
+	local statsBox, latestBox = box(home, 16, 276, CW + 32, 280), box(home, 28 + CW + 32, 276, CW + 32, 280)
+	TX(statsBox, "📊  Your stats", 16, 10, 300, 28, {size = 22, font = BOLD, color = V.white})
+	F(statsBox, 16, 46, CW, 1, V.line)
+	local statsText = TX(statsBox, "Loading…", 16, 54, CW, 214, {color = V.text, rich = true, wrap = true, valign = Enum.TextYAlignment.Top})
+	statsText.LineHeight = 1.25
+	function UI.homeStats(lines) statsText.Text = table.concat(lines, "\n") end
+	TX(latestBox, "📝  Latest", 16, 10, 200, 28, {size = 22, font = BOLD, color = V.white})
+	F(latestBox, 16, 46, CW, 1, V.line)
+	local latestHolder = F(latestBox, 16, 50, CW, 222)
+	local latest = {}
+	local function drawLatest()
+		latestHolder:ClearAllChildren()
+		if #latest == 0 then TX(latestHolder, "Nothing yet.", 0, 4, CW, 30, {color = V.sub}) return end
+		for i, it in ipairs(latest) do
+			local y = (i - 1) * 31 + 2
+			TX(latestHolder, it.at, 0, y, 70, 30, {size = 17, color = V.sub})
+			pic(latestHolder, "💡", 86, y + 15, 15)
+			TX(latestHolder, it.text, 104, y, CW - 104, 30, {color = V.text, rich = true})
+		end
+	end
+	drawLatest()
+
+	----------------------------------------------------------------- notifications (IMPACT toast cards) + the Latest list
+	local toasts = inst("Frame", {Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(440, 600), BackgroundTransparency = 1}, Gui)
+	inst("UIListLayout", {Padding = UDim.new(0, 8), HorizontalAlignment = Enum.HorizontalAlignment.Center, SortOrder = Enum.SortOrder.LayoutOrder}, toasts)
+	local toastN = 0
+	notify = function(title, text, col)
+		title, text = tostring(title or ""), tostring(text or "")
+		table.insert(latest, 1, {at = os.date("%H:%M:%S"), text = "<b>" .. title .. "</b>  " .. text})
+		while #latest > 7 do table.remove(latest) end
+		pcall(drawLatest)
+		if not S.Notify then return end
+		toastN += 1
+		local f = inst("Frame", {Size = UDim2.fromOffset(420, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = V.window, BackgroundTransparency = 0.06, BorderSizePixel = 0, LayoutOrder = -toastN}, toasts)
+		CR(f, 14)
+		spin(ST(f, V.line))
+		inst("UIPadding", {PaddingTop = UDim.new(0, 12), PaddingBottom = UDim.new(0, 12), PaddingLeft = UDim.new(0, 52), PaddingRight = UDim.new(0, 16)}, f)
+		local ic = pic(f, "👑", -26, 14, 20)
+		ic.TextColor3 = col or V.gold
+		inst("TextLabel", {Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1, RichText = true, TextWrapped = true,
+			Text = '<font color="#E3BD6C"><b>' .. title .. "</b></font>\n" .. text, TextColor3 = V.text, TextSize = 19, Font = FONT, LineHeight = 1.1,
+			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top}, f)
+		local sc = inst("UIScale", {Scale = 0.6}, f)
+		TW(sc, {Scale = 1}, 0.35, BOUNCE)
+		task.delay(5, function()
+			if not f.Parent then return end
+			TW(sc, {Scale = 0.6}, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
+			TW(f, {BackgroundTransparency = 1}, 0.2)
+			for _, d in ipairs(f:GetDescendants()) do
+				if d:IsA("TextLabel") then TW(d, {TextTransparency = 1}, 0.2) elseif d:IsA("UIStroke") then TW(d, {Transparency = 1}, 0.2) end
+			end
+			task.delay(0.22, function() f:Destroy() end)
+		end)
+	end
+
+	----------------------------------------------------------------- pages: two columns of rows + the hint line at the bottom
+	local HINT = "💡 Point at (or press) a setting to see all of what it does."
+	local function pageShell(parent)
+		local pg = {items = {}, slides = {}, pending = false}
+		local footH = 66
+		local foot = F(parent, 0, PAGE_H - footH, PAGE_W, footH)
+		foot.Name = "Foot"
+		F(foot, (PAGE_W - 460) / 2, 0, 460, 1, V.line)
+		pg.hint = TX(foot, HINT, (PAGE_W - 700) / 2, 12, 700, 44, {size = 18, color = V.sub, align = CENTER, wrap = true, valign = Enum.TextYAlignment.Top})
+		pg.hint.Name = "Hint"
+		pg.list = inst("ScrollingFrame", {Name = "Rows", Size = UDim2.fromOffset(PAGE_W, PAGE_H - footH - 8), BackgroundTransparency = 1, BorderSizePixel = 0,
+			ScrollBarThickness = 4, ScrollBarImageColor3 = V.edge, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y}, parent)
+		local COLX = {24, 24 + COL_W + 36}
+		function pg.relayout()
+			pg.pending = false
+			local y, run = 14, {}
+			local function flush()
+				if #run == 0 then return end
+				local half, ys = math.ceil(#run / 2), {y, y}
+				for k, r in ipairs(run) do
+					local c = k <= half and 1 or 2
+					if r.Visible then r.Position = UDim2.fromOffset(COLX[c], ys[c]) ys[c] += r.Size.Y.Offset end
+				end
+				y = math.max(ys[1], ys[2]) + 12
+				run = {}
+			end
+			for _, it in ipairs(pg.items) do
+				if it.full then
+					flush()
+					if it.row.Visible then it.row.Position = UDim2.fromOffset(24, y) y += it.row.Size.Y.Offset + 16 end
+				else
+					run[#run + 1] = it.row
+				end
+			end
+			flush()
+			pg.list.CanvasSize = UDim2.fromOffset(0, y + 24)
+		end
+		function pg.soon()
+			if pg.pending then return end
+			pg.pending = true
+			task.defer(pg.relayout)
+		end
+		function pg.showHint(e)
+			local d = (e._desc and e._desc.Text ~= "" and e._desc.Text) or e.desc or ""
+			pg.hint.Text = "💡 " .. tostring(e.name or "") .. (d ~= "" and (": " .. d) or "")
+		end
+		return pg
+	end
+
+	----------------------------------------------------------------- tabs: page pills, slide between pages and tabs
+	local tabs, current = {}, nil
+	local function slideTo(t, dir)
+		local i, f = t.index, t.pages[t.index]
+		f.Position = UDim2.fromOffset(60 * dir, 0)
+		TW(f, {Position = UDim2.new()}, 0.3, Enum.EasingStyle.Quint)
+		t.run = (t.run or 0) + 1
+		local my = t.run
+		for k, o in ipairs(t.slides[i]) do
+			if k > 30 then break end
+			o.Position = UDim2.fromOffset(40 + k * 8, 0)
+			task.delay(k * 0.018, function()
+				if my == t.run then TW(o, {Position = UDim2.new()}, 0.35, BOUNCE) elseif t.index ~= i then o.Position = UDim2.new() end
+			end)
+		end
+	end
+	local function newPage(t, pname)
+		local label_ = (PAGE_ICONS[pname] or "⚡") .. "  " .. pname
+		local tw = widthOf(label_, TSZ, BOLD)
+		local w = math.max(tw + 64, 150)
+		local x = t.x
+		local b = inst("TextButton", {Name = "Page_" .. pname, AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(x + w / 2, 36), Size = UDim2.fromOffset(w, 44),
+			BackgroundColor3 = V.card, BorderSizePixel = 0, AutoButtonColor = false, Text = label_, TextColor3 = V.sub, TextSize = TSZ, Font = BOLD}, t.strip)
+		glass(b, 0.1, 22)
+		local st, sc = ST(b, V.edge), inst("UIScale", {}, b)
+		local glow = spin(st)
+		glow.Enabled, st.Color = false, V.edge
+		t.x = x + w + 12
+		t.strip.Size = UDim2.fromOffset(t.x + 4, PAGES_H)
+		local half = tw / 2
+		local l = TX(b, "[", w / 2 - half - 20, 0, 12, 42, {font = BOLD, color = V.gold, align = CENTER})
+		local r = TX(b, "]", w / 2 + half + 8, 0, 12, 42, {font = BOLD, color = V.gold, align = CENTER})
+		l.Visible, r.Visible = false, false
+		local f = F(t.body, 0, 0, PAGE_W, PAGE_H)
+		f.Name, f.Visible = pname, false
+		local pg = pageShell(f)
+		pg.name = pname
+		local i = #t.pages + 1
+		t.pages[i], t.slides[i] = f, pg.slides
+		t.buttons[i] = {b = b, st = st, sc = sc, glow = glow, name = pname, l = l, r = r, lx = l.Position.X.Offset, rx = r.Position.X.Offset, w = w}
+		b.MouseEnter:Connect(function() TW(b, {BackgroundColor3 = V.hover}) TW(sc, {Scale = 1.05}, 0.2, BOUNCE) end)
+		b.MouseLeave:Connect(function() TW(b, {BackgroundColor3 = V.card}) TW(sc, {Scale = 1}) end)
+		b.MouseButton1Down:Connect(function() TW(sc, {Scale = 0.93}, 0.07) end)
+		b.MouseButton1Click:Connect(function() TW(sc, {Scale = 1}, 0.3, BOUNCE) burst(b, 1) t.show(i) end)
+		if i == 1 then t.show(1) end
+		return pg
+	end
+	local function makeTab(name)
+		local t = {name = name, pages = {}, buttons = {}, slides = {}, x = 16, scrollX = 0}
+		tabs[name] = t
+		local barX = SIDE_W + 1
+		local barW = W - 14 - barX
+		t.bar = inst("ScrollingFrame", {Name = name .. "Pages", Position = UDim2.fromOffset(barX, 0), Size = UDim2.fromOffset(barW, PAGES_H), BackgroundTransparency = 1, BorderSizePixel = 0,
+			ScrollBarThickness = 0, CanvasSize = UDim2.new(), ScrollingEnabled = false, ClipsDescendants = true, Visible = false}, tabView)
+		t.strip = F(t.bar, 0, 0, 0, PAGES_H)
+		t.strip.Name = "Strip"
+		t.body = box(tabView, SIDE_W + 8, PAGES_H + 8, PAGE_W, PAGE_H)
+		t.body.Name, t.body.ClipsDescendants, t.body.Visible = name .. "Page", true, false
+		local function maxX() return math.max(0, t.x + 4 - barW) end
+		function t.scrollTo(px, secs)
+			t.scrollX = math.clamp(px, 0, maxX())
+			TW(t.strip, {Position = UDim2.fromOffset(-t.scrollX, 0)}, secs or 0.25)
+		end
+		function t.show(i)
+			local from = t.index
+			t.index = i
+			UI.closeOverlay()
+			for j, v in ipairs(t.buttons) do
+				local on = j == i
+				t.pages[j].Visible = on
+				v.l.Visible, v.r.Visible = on, on
+				v.glow.Enabled = on
+				if on and i ~= from then
+					v.l.Position, v.r.Position = UDim2.fromOffset(4, 0), UDim2.fromOffset(v.w - 16, 0)
+					TW(v.l, {Position = UDim2.fromOffset(v.lx, 0)}, 0.4, BOUNCE)
+					TW(v.r, {Position = UDim2.fromOffset(v.rx, 0)}, 0.4, BOUNCE)
+				end
+				v.b.TextColor3 = on and V.white or V.sub
+				v.st.Color = on and V.white or V.edge
+			end
+			local b, pos = t.buttons[i].b, t.scrollX
+			local half = b.Size.X.Offset / 2 + 16
+			local left, right = b.Position.X.Offset - half, b.Position.X.Offset + half - barW
+			if left < pos then t.scrollTo(left) elseif right > pos then t.scrollTo(right) end
+			if from and from ~= i and current == t then slideTo(t, i > from and 1 or -1) end
+		end
+		-- the page pills scroll sideways (wheel or drag) when they don't all fit
+		conn(UIS.InputChanged, function(i)
+			if i.UserInputType ~= Enum.UserInputType.MouseWheel or maxX() <= 0 or not (t.bar.Visible and tabView.Visible and Win.Visible) then return end
+			local p, a, s = i.Position, t.bar.AbsolutePosition, t.bar.AbsoluteSize
+			if p.X < a.X or p.X > a.X + s.X or p.Y < a.Y or p.Y > a.Y + s.Y then return end
+			t.scrollTo(t.scrollX - p.Z * 120, 0.12)
+		end)
+		local dragFrom, dragX
+		conn(UIS.InputBegan, function(i)
+			if not (isPress(i) and maxX() > 0 and t.bar.Visible and tabView.Visible and Win.Visible) then return end
+			local p, a, s = i.Position, t.bar.AbsolutePosition, t.bar.AbsoluteSize
+			if p.X < a.X or p.X > a.X + s.X or p.Y < a.Y or p.Y > a.Y + s.Y then return end
+			dragFrom, dragX = p.X, t.scrollX
+		end)
+		conn(UIS.InputChanged, function(i) if dragFrom and isMove(i) then t.scrollTo(dragX - (i.Position.X - dragFrom) / FX.scale.Scale, 0.05) end end)
+		conn(UIS.InputEnded, function(i) if isPress(i) then dragFrom = nil end end)
+		return t
+	end
+
+	local slideRun = 0
+	function FX.settle()
+		slideRun += 1
+		home.Visible, tabView.Visible = current == nil, current ~= nil
+		home.Position, tabView.Position = UDim2.fromOffset(0, TITLE_H), UDim2.fromOffset(0, TITLE_H)
+	end
+	local function slide(open)
+		slideRun += 1
+		local my = slideRun
+		if not tabView.Visible then tabView.Position = UDim2.fromOffset(W, TITLE_H) end
+		if not home.Visible then home.Position = UDim2.fromOffset(-W, TITLE_H) end
+		home.Visible, tabView.Visible = true, true
+		TW(home, {Position = UDim2.fromOffset(open and -W or 0, TITLE_H)}, 0.4, Enum.EasingStyle.Quint)
+		TW(tabView, {Position = UDim2.fromOffset(open and 0 or W, TITLE_H)}, 0.4, Enum.EasingStyle.Quint)
+		task.delay(0.42, function() if H.alive and my == slideRun then FX.settle() end end)
+	end
+	local function openTab(name, page)
+		UI.closeOverlay()
+		local was = current
+		current = name and tabs[name] or nil
+		if current == nil and was == nil then return end
+		crumb.Text = current and current.name or HOME_CRUMB
+		if current ~= was and current then
+			for _, t in pairs(tabs) do
+				local on = t == current
+				t.bar.Visible, t.body.Visible = on, on
+			end
+		end
+		if was == nil then slide(true) elseif current == nil then slide(false) if FX.arrive then FX.arrive() end return end
+		for i, v in ipairs(current.buttons) do if v.name == page then current.show(i) end end
+		if current == was or not current.index then return end
+		slideTo(current, 1)
+		for k, v in ipairs(current.buttons) do
+			v.sc.Scale = 0.5
+			task.delay(k * 0.035, function() TW(v.sc, {Scale = 1}, 0.35, BOUNCE) end)
+		end
+	end
+	FX.openTab = openTab
+	-- Active functions: click one to jump to its switch, which lights up
+	function FX.goTo(a)
+		openTab(a.tab, a.page)
+		local row = a.entry._row
+		local list = row and row:FindFirstAncestorOfClass("ScrollingFrame")
+		if not list then return end
+		task.wait(0.05)
+		local y = (row.AbsolutePosition.Y - list.AbsolutePosition.Y) / FX.scale.Scale + list.CanvasPosition.Y
+		local view = list.Size.Y.Offset
+		if y < list.CanvasPosition.Y + 10 or y + 56 > list.CanvasPosition.Y + view - 10 then
+			TW(list, {CanvasPosition = Vector2.new(0, math.clamp(y - view / 2 + 28, 0, math.max(0, list.CanvasSize.Y.Offset - view)))}, 0.3)
+		end
+		local old = row:FindFirstChild("Spotlight")
+		if old then old:Destroy() end
+		local light = inst("Frame", {Name = "Spotlight", Position = UDim2.fromOffset(-10, 1), Size = UDim2.new(1, 20, 1, -2), BackgroundColor3 = V.gold, BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0}, row)
+		CR(light, 8)
+		local st = ST(light, V.white)
+		st.Thickness = 2
+		spin(st)
+		task.delay(0.35, function() if light.Parent and a.entry._switch then burst(a.entry._switch, 1.6) end end)
+		for i = 1, 3 do
+			if not (H.alive and light.Parent) then return end
+			TW(light, {BackgroundTransparency = 0.68}, 0.28)
+			task.wait(0.3)
+			if not (H.alive and light.Parent) then return end
+			TW(light, {BackgroundTransparency = i < 3 and 0.9 or 1}, 0.4)
+			if i == 3 then TW(st, {Transparency = 1}, 0.5) end
+			task.wait(0.42)
+		end
+		task.wait(0.1)
+		light:Destroy()
+	end
+
+	----------------------------------------------------------------- the controls (drawn exactly like the Noble hub's)
+	local function rowHead(row, e, rightW)
+		local ic, popS = pic(row, e.icon or "⚡", 13, 20, 18)
+		-- EGGS tab (Dec 24): a row can bring its own picture (the egg); it replaces the emoji once downloaded
+		if e.iconLoad then
+			pcall(e.iconLoad, function(asset)
+				if not (H.alive and ic and ic.Parent) then return end
+				inst("ImageLabel", {Name = "Icon", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(13, 22), Size = UDim2.fromOffset(32, 32),
+					BackgroundTransparency = 1, Image = asset, ScaleType = Enum.ScaleType.Fit}, row)
+				ic:Destroy()
+			end)
+		end
+		local w = COL_W - rightW - ICON_X - 10
+		TX(row, e.name or "", ICON_X, 4, w, 24, {size = 19, color = V.white})
+		local ds = TX(row, e.desc or "", ICON_X, 28, w, 20, {size = 16, color = V.sub})
+		ds.Name = "Desc"
+		e._desc = ds
+		if e.desc and e.desc ~= "" then
+			local tap = inst("TextButton", {Name = "DescTap", Size = UDim2.fromOffset(ICON_X + w, 52), BackgroundTransparency = 1, Text = "", AutoButtonColor = false, ZIndex = 3}, row)
+			tap.MouseButton1Click:Connect(function() UI.descPopup(e) end)
+		end
+		return popS
+	end
+	local function fmtNum(v)
+		if type(v) ~= "number" or v ~= math.floor(v) then return tostring(v) end
+		local s = tostring(math.floor(v))
+		if #s <= 4 then return s end
+		return (s:reverse():gsub("(%d%d%d)", "%1,"):reverse():gsub("^,", ""))
+	end
+	local B = {}
+	function B.toggle(row, e)
+		local key, cb = e.key, e.cb
+		local value = S[key] == true
+		local popS = rowHead(row, e, 64)
+		local sw = inst("Frame", {Name = "Switch", Position = UDim2.fromOffset(COL_W - 52, 14), Size = UDim2.fromOffset(52, 27), BackgroundColor3 = value and V.on or V.off, BorderSizePixel = 0}, row)
+		round(sw)
+		e._switch = sw
+		local st = ST(sw, V.off)
+		local glow = spin(st)
+		glow.Enabled, st.Color = value, value and V.white or V.off
+		local knob = inst("Frame", {Position = UDim2.fromOffset(value and 28 or 3, 3), Size = UDim2.fromOffset(21, 21), BackgroundColor3 = V.white, BorderSizePixel = 0}, sw)
+		round(knob)
+		local function paint(v, fancy)
+			value = v
+			TW(sw, {BackgroundColor3 = v and V.on or V.off}, 0.2)
+			if fancy then
+				knob.Size = UDim2.fromOffset(28, 19)
+				popS.Scale = 1.5
+				TW(popS, {Scale = 1}, 0.45, BOUNCE)
+				burst(sw, v and 1.3 or 0.5, not v)
+			end
+			TW(knob, {Position = UDim2.fromOffset(v and 28 or 3, 3), Size = UDim2.fromOffset(21, 21)}, fancy and 0.32 or 0.2, BOUNCE)
+			glow.Enabled, st.Color = v, v and V.white or V.off
+		end
+		local hit = inst("TextButton", {Name = e.name or "Toggle", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, row)
+		hit.MouseButton1Click:Connect(function()
+			S[key] = not (S[key] == true)
+			paint(S[key], true)
+			if cb then pcall(cb, S[key]) end
+			pcall(UI.refreshActive)
+		end)
+		e._get = function() return S[key] == true end
+		UI.refresh[#UI.refresh + 1] = function() if (S[key] == true) ~= value then paint(S[key] == true, false) end end
+		return ROW_H
+	end
+	function B.slider(row, e)
+		local key, store, min, max, step, cb = e.key, e.store, e.min, e.max, e.step, e.cb
+		rowHead(row, e, 120)
+		local shown = TX(row, "", COL_W - 120, 4, 120, 24, {color = V.white, align = RIGHT})
+		local track = F(row, 0, 58, COL_W, 4, V.line)
+		local fill = F(track, 0, 0, 0, 4, V.gold)
+		local knob = inst("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = V.gold, BorderSizePixel = 0}, track)
+		round(knob)
+		local function render(instant)
+			local v = tonumber(store[key]) or min
+			local a = (max > min) and math.clamp((v - min) / (max - min), 0, 1) or 0
+			TW(fill, {Size = UDim2.fromScale(a, 1)}, instant and 0 or 0.12)
+			TW(knob, {Position = UDim2.new(a, 0, 0.5, 0)}, instant and 0 or 0.12)
+			shown.Text = fmtNum(v)
+		end
+		local function fromX(x)
+			local a = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+			local v = math.floor((min + (max - min) * a) / step + 0.5) * step
+			if step < 1 then v = tonumber(string.format("%.2f", v)) end
+			v = math.clamp(v, min, max)
+			if v == store[key] then return end
+			store[key] = v
+			render()
+			if cb then pcall(cb, v) end
+		end
+		render(true)
+		local hit = inst("TextButton", {Name = e.name or "Slider", Position = UDim2.fromOffset(0, 44), Size = UDim2.fromOffset(COL_W, 28), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, row)
+		local dragging, page = false, nil
+		local function hold(on)
+			dragging = on
+			TW(knob, {Size = UDim2.fromOffset(on and 22 or 16, on and 22 or 16)}, 0.25, BOUNCE)
+			burst(knob, on and 0.5 or 0.9)
+			page = page or row:FindFirstAncestorOfClass("ScrollingFrame")
+			if page then page.ScrollingEnabled = not on end
+		end
+		hit.InputBegan:Connect(function(i) if isPress(i) then hold(true) fromX(i.Position.X) end end)
+		conn(UIS.InputChanged, function(i) if dragging and isMove(i) then fromX(i.Position.X) end end)
+		conn(UIS.InputEnded, function(i) if dragging and isPress(i) then hold(false) end end)
+		e._paint = render
+		UI.refresh[#UI.refresh + 1] = function() if not dragging and shown.Text ~= fmtNum(tonumber(store[key]) or min) then render() end end
+		return 72
+	end
+	-- STEPS (Dec 24): a slider that snaps to named stops, e.g. Default / Never / Any / 1M ... 1Qa (the EGGS tab)
+	function B.steps(row, e)
+		local key, store, opts, cb = e.key, e.store, e.opts, e.cb
+		local n = #opts
+		rowHead(row, e, 120)
+		local shown = TX(row, "", COL_W - 120, 4, 120, 24, {color = V.white, align = RIGHT})
+		local track = F(row, 0, 58, COL_W, 4, V.line)
+		local fill = F(track, 0, 0, 0, 4, V.gold)
+		local knob = inst("Frame", {AnchorPoint = Vector2.new(0.5, 0.5), Size = UDim2.fromOffset(16, 16), BackgroundColor3 = V.gold, BorderSizePixel = 0}, track)
+		round(knob)
+		local function idx()
+			for i, o in ipairs(opts) do if o == store[key] then return i end end
+			return 1
+		end
+		local function render(instant)
+			local i = idx()
+			local a = n > 1 and (i - 1) / (n - 1) or 0
+			TW(fill, {Size = UDim2.fromScale(a, 1)}, instant and 0 or 0.12)
+			TW(knob, {Position = UDim2.new(a, 0, 0.5, 0)}, instant and 0 or 0.12)
+			local v = tostring(store[key])
+			shown.Text = v
+			shown.TextColor3 = (e.colorOf and e.colorOf(v)) or V.white
+		end
+		local function fromX(x)
+			local a = math.clamp((x - track.AbsolutePosition.X) / math.max(track.AbsoluteSize.X, 1), 0, 1)
+			local o = opts[math.floor(a * (n - 1) + 0.5) + 1]
+			if o == nil or o == store[key] then return end
+			store[key] = o
+			render()
+			if cb then pcall(cb, o) end
+		end
+		render(true)
+		local hit = inst("TextButton", {Name = e.name or "Slider", Position = UDim2.fromOffset(0, 44), Size = UDim2.fromOffset(COL_W, 28), BackgroundTransparency = 1, Text = "", AutoButtonColor = false}, row)
+		local dragging, page = false, nil
+		local function hold(on)
+			dragging = on
+			TW(knob, {Size = UDim2.fromOffset(on and 22 or 16, on and 22 or 16)}, 0.25, BOUNCE)
+			burst(knob, on and 0.5 or 0.9)
+			page = page or row:FindFirstAncestorOfClass("ScrollingFrame")
+			if page then page.ScrollingEnabled = not on end
+			if not on and e.done then pcall(e.done) end
+		end
+		hit.InputBegan:Connect(function(i) if isPress(i) then hold(true) fromX(i.Position.X) end end)
+		conn(UIS.InputChanged, function(i) if dragging and isMove(i) then fromX(i.Position.X) end end)
+		conn(UIS.InputEnded, function(i) if dragging and isPress(i) then hold(false) end end)
+		e._paint = render
+		UI.refresh[#UI.refresh + 1] = function() if not dragging and shown.Text ~= tostring(store[key]) then render() end end
+		return 72
+	end
+	function B.choice(row, e)
+		local key, store, opts, cb = e.key, e.store, e.opts, e.cb
+		local FW = FIELD_W
+		rowHead(row, e, FW)
+		local field = inst("TextButton", {Name = e.name or "Dropdown", Position = UDim2.fromOffset(COL_W - FW, 10), Size = UDim2.fromOffset(FW, 36), BackgroundColor3 = V.field,
+			BorderSizePixel = 0, AutoButtonColor = false, Text = ""}, row)
+		glass(field, 0.1, 10)
+		local st = ST(field, V.edge)
+		local shown = TX(field, tostring(store[key]), 10, 0, FW - 38, 36)
+		arrow(field, FW - 23, 16, V.sub)
+		local menu, list, searchText = nil, nil, ""
+		local ITEM = 34
+		local function pulse()
+			st.Thickness, st.Color = 2.5, V.gold
+			TW(st, {Thickness = 1, Color = menu and V.gold or V.edge}, 0.8, Enum.EasingStyle.Quint)
+		end
+		local function paint() shown.Text = tostring(store[key]) end
+		local function fill()
+			if not (list and list.Parent) then return end
+			for _, c in ipairs(list:GetChildren()) do if c:IsA("GuiObject") then c:Destroy() end end
+			local needle, n, MW = searchText:lower(), 0, list.Size.X.Offset
+			for _, o in ipairs(opts) do
+				local str = tostring(o)
+				if needle == "" or str:lower():find(needle, 1, true) then
+					local selected = tostring(store[key]) == str
+					local b = inst("TextButton", {Name = "Option_" .. str, Position = UDim2.fromOffset(4, n * ITEM + 3), Size = UDim2.fromOffset(MW - 12, ITEM - 2), BackgroundColor3 = V.hover,
+						BackgroundTransparency = 1, BorderSizePixel = 0, AutoButtonColor = false, Text = ""}, list)
+					CR(b, 7)
+					TX(b, str, 8, 0, MW - 40, ITEM - 2, {color = selected and V.gold or V.text})
+					if selected then TX(b, "✓", MW - 36, 0, 20, ITEM - 2, {color = V.gold, font = BOLD}) end
+					b.MouseEnter:Connect(function() b.BackgroundTransparency = 0 end)
+					b.MouseLeave:Connect(function() b.BackgroundTransparency = 1 end)
+					b.MouseButton1Click:Connect(function()
+						UI.closeOverlay()
+						burst(field, 0.8)
+						store[key] = o
+						paint()
+						pulse()
+						if cb then pcall(cb, o) end
+					end)
+					n += 1
+				end
+			end
+			if n == 0 and needle ~= "" then TX(list, "No results", 10, 3, MW - 20, ITEM, {color = V.sub}) end
+			list.CanvasSize = UDim2.fromOffset(0, n * ITEM + 6)
+		end
+		local function open()
+			searchText = ""
+			local s = FX.scale.Scale
+			local MW = math.max(FW, 210)
+			local fx = (field.AbsolutePosition.X - Win.AbsolutePosition.X) / s + FW - MW
+			local fy = (field.AbsolutePosition.Y - Win.AbsolutePosition.Y) / s
+			local searchH = #opts > 10 and 40 or 0
+			local rowsH = math.min(math.max(#opts, 1), 8) * ITEM + 6
+			local h = rowsH + searchH
+			local y = fy + 40
+			if y + h > WH - 8 then y = math.max(fy - 4 - h, 8) end
+			UI.openOverlay(false, function() st.Color = V.edge menu, list = nil, nil end)
+			st.Color = V.gold
+			burst(field, 0.5)
+			menu = F(overlay, math.max(fx, 8), y, MW, 0, V.field)
+			menu.Active, menu.ClipsDescendants, menu.ZIndex = true, true, 51
+			CR(menu, 10)
+			ST(menu, V.edge)
+			TW(menu, {Size = UDim2.fromOffset(MW, h)}, 0.22, Enum.EasingStyle.Quint)
+			list = inst("ScrollingFrame", {Position = UDim2.fromOffset(0, searchH), Size = UDim2.fromOffset(MW, rowsH), BackgroundTransparency = 1, BorderSizePixel = 0,
+				ScrollBarThickness = 3, ScrollBarImageColor3 = V.edge, CanvasSize = UDim2.new(), ScrollingDirection = Enum.ScrollingDirection.Y}, menu)
+			if searchH > 0 then
+				local sbox = inst("TextBox", {Name = "Search", Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(MW - 20, 38), BackgroundTransparency = 1, Text = "",
+					PlaceholderText = "Search", PlaceholderColor3 = V.sub, TextColor3 = V.white, TextSize = TSZ, Font = FONT, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false}, menu)
+				F(menu, 0, 39, MW, 1, V.line)
+				sbox:GetPropertyChangedSignal("Text"):Connect(function()
+					if sbox.Text == searchText then return end
+					searchText = sbox.Text
+					fill()
+					if list then list.CanvasPosition = Vector2.zero end
+				end)
+			end
+			fill()
+		end
+		field.MouseButton1Click:Connect(open)
+		e._paint = paint
+		UI.refresh[#UI.refresh + 1] = function() if shown.Text ~= tostring(store[key]) then paint() end end
+		return ROW_H
+	end
+	function B.input(row, e)
+		rowHead(row, e, FIELD_W)
+		local holder = F(row, COL_W - FIELD_W, 10, FIELD_W, 36, V.field)
+		glass(holder, 0.1, 10)
+		local st = ST(holder, V.edge)
+		local tb = inst("TextBox", {Name = e.name or "Input", Position = UDim2.fromOffset(10, 0), Size = UDim2.fromOffset(FIELD_W - 20, 36), BackgroundTransparency = 1, Text = "",
+			PlaceholderText = e.placeholder or "Type here...", PlaceholderColor3 = Color3.fromRGB(140, 136, 128), TextColor3 = V.white, TextSize = TSZ, Font = FONT,
+			TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false, ClipsDescendants = true, TextTruncate = Enum.TextTruncate.AtEnd}, holder)
+		tb.Focused:Connect(function() TW(st, {Color = V.gold}) burst(holder, 0.4) end)
+		tb.FocusLost:Connect(function(enter)
+			st.Color = V.gold
+			task.delay(0.6, function() if H.alive and not tb:IsFocused() then TW(st, {Color = V.edge}, 0.25) end end)
+			if e.cb then pcall(e.cb, tb.Text, enter) end
+		end)
+		e._box = tb
+		return ROW_H
+	end
+	local BTN_TEXT = {["Stop every auto feature"] = "Stop", ["Server hop"] = "Hop", ["Join a small server"] = "Join", ["Join a full server"] = "Join",
+		["Copy this server's ID"] = "Copy", Rejoin = "Rejoin", Unload = "Unload", ["Rejoin last egg"] = "Rejoin", Login = "Login", ["Log out"] = "Log out"}
+	function B.button(row, e)
+		local str = BTN_TEXT[e.name] or (#e.name <= 8 and e.name) or "Run"
+		local w = math.max(widthOf(str) + 34, 84)
+		rowHead(row, e, w)
+		local busy, b = false, nil
+		b = button(row, str, COL_W - w, 10, w, 36, function()
+			if busy then return end
+			busy = true
+			b.Text = "Running..."
+			task.spawn(function()
+				local ok, res = pcall(e.fn)
+				if not ok then warn("[IMPACT] '" .. tostring(e.name) .. "' failed: " .. tostring(res)) end
+				if not (H.alive and b.Parent) then return end
+				b.Text = (ok and res ~= false) and "Done ✓" or "Failed ✕"
+				task.wait(1.5)
+				if not (H.alive and b.Parent) then return end
+				b.Text, busy = str, false
+			end)
+		end)
+		b.Name = e.name or "Button"
+		return ROW_H
+	end
+	local function plain(s) return (tostring(s):gsub("<[^>]->", "")) end
+	function B.label(row, e)
+		local l = TX(row, "", 10, 6, FULL_W - 20, 24, {size = 18, color = V.text, rich = true, wrap = true, valign = Enum.TextYAlignment.Top})
+		l.LineHeight = 1.15
+		F(row, 0, 8, 2, 20, V.gold).Name = "Bar"
+		function e.set(s)
+			s = tostring(s or "")
+			if l.Text == s then return end
+			l.Text = s
+			local hgt = math.ceil(TextService:GetTextSize(plain(s), 18, FONT, Vector2.new(FULL_W - 20, 4000)).Y * 1.15) + 6
+			l.Size = UDim2.fromOffset(FULL_W - 20, hgt)
+			local bar = row:FindFirstChild("Bar")
+			if bar then bar.Size = UDim2.fromOffset(2, math.max(hgt - 6, 18)) end
+			if row.Parent then row.Parent.Size = UDim2.fromOffset(FULL_W, hgt + 12) end
+		end
+		e.set(e.text)
+		return l.Size.Y.Offset + 12
+	end
+	function B.list(row, e)
+		local sc = inst("ScrollingFrame", {Size = UDim2.new(1, -10, 1, -10), Position = UDim2.fromOffset(5, 5), BackgroundTransparency = 1, BorderSizePixel = 0,
+			ScrollBarThickness = 2, ScrollBarImageColor3 = V.edge, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y}, row)
+		inst("UIListLayout", {Padding = UDim.new(0, 5), SortOrder = Enum.SortOrder.LayoutOrder}, sc)
+		e.sc = sc
+		return e.h or 120
+	end
+
+	----------------------------------------------------------------- the menu API the hub already uses: UI.tab(name) -> T:section / toggle / ...
+	local FULL = {label = true, list = true}
+	local function addRow(self, kind, e)
+		local t = self.tab
+		if not self.page then self.page = newPage(t, t.name) end
+		local pg = self.page
+		local full = FULL[kind] == true
+		local w = full and FULL_W or COL_W
+		local row = inst("Frame", {Name = tostring(e.name or kind), Size = UDim2.fromOffset(w, ROW_H), BackgroundTransparency = 1, BorderSizePixel = 0}, pg.list)
+		local inner = inst("Frame", {Name = "Row", Size = UDim2.fromScale(1, 1), BackgroundTransparency = 1}, row)
+		pg.slides[#pg.slides + 1] = inner
+		e._row = row
+		local ok, h = pcall(B[kind], inner, e)
+		if not ok then warn("[IMPACT] row " .. tostring(e.name) .. ": " .. tostring(h)) end
+		row.Size = UDim2.fromOffset(w, (ok and tonumber(h)) or ROW_H)
+		pg.items[#pg.items + 1] = {row = row, full = full}
+		row:GetPropertyChangedSignal("Size"):Connect(pg.soon)
+		row:GetPropertyChangedSignal("Visible"):Connect(pg.soon)
+		if not full then
+			row.MouseEnter:Connect(function() pg.showHint(e) end)
+			for _, o in ipairs(row:GetDescendants()) do
+				if o:IsA("TextButton") then o.MouseButton1Click:Connect(function() pg.showHint(e) end)
+				elseif o:IsA("TextBox") then o.Focused:Connect(function() pg.showHint(e) end) end
+			end
+		end
+		if kind == "toggle" then UI.actives[#UI.actives + 1] = {entry = e, tab = t.name, page = pg.name} end
+		pg.soon()
+		return e
+	end
+	local function clean(s) return (tostring(s or ""):gsub("\u{200B}", "")) end
+	local EL = {}
+	EL.__index = EL
+	function EL:section(text) self.page = newPage(self.tab, clean(text)) end
+	function EL:toggle(text, key, cb, d)
+		local name = clean(text)
+		addRow(self, "toggle", {name = name, desc = d, icon = iconFor(name, "toggle"), key = key, cb = cb})
+	end
+	function EL:slider(text, key, min, max, step, cb, d, store)
+		local name = clean(text)
+		local e = addRow(self, "slider", {name = name, desc = d, icon = iconFor(name, "slider"), key = key, min = min, max = max, step = step, cb = cb, store = store or S})
+		return e._paint or function() end
+	end
+	function EL:choice(text, key, opts, cb, d, store)
+		local name = clean(text)
+		local e = addRow(self, "choice", {name = name, desc = d, icon = iconFor(name, "choice"), key = key, opts = opts or {}, cb = cb, store = store or S})
+		return e._paint or function() end
+	end
+	function EL:steps(text, key, opts, cb, d, store, o)
+		local name = clean(text)
+		o = o or {}
+		local e = addRow(self, "steps", {name = name, desc = d, icon = o.icon or iconFor(name, "slider"), iconLoad = o.iconLoad, colorOf = o.colorOf, done = o.done,
+			key = key, opts = opts or {}, cb = cb, store = store or S})
+		return e._paint or function() end
+	end
+	function EL:input(text, placeholder, cb)
+		local name = clean(text)
+		local e = addRow(self, "input", {name = name, icon = iconFor(name, "input"), placeholder = placeholder, cb = cb})
+		return e._box
+	end
+	function EL:button(text, fn, d)
+		local name = clean(text)
+		addRow(self, "button", {name = name, desc = d, icon = iconFor(name, "button"), fn = fn})
+	end
+	function EL:label(text)
+		local e = addRow(self, "label", {name = "Note", text = text})
+		return e.set or function() end
+	end
+	function EL:list(h)
+		local e = addRow(self, "list", {name = "List", h = h})
+		return e.sc
+	end
+	function UI.tab(name)
+		local t = makeTab(name)
+		addTile(name, TAB_ICONS[name] or "⚡", function() openTab(name) end)
+		return setmetatable({tab = t}, EL)
+	end
+
+	-- the window pops in once the menu is built (UI.ready is called at the end of the hub)
+	function UI.ready()
+		if UI._ready or not H.alive then return end
+		UI._ready = true
+		layoutTiles()
+		Win.Visible = true
+		local p, s = Win.Position, FX.scale.Scale
+		Win.Position = UDim2.fromOffset(p.X.Offset + W * s * 0.3, p.Y.Offset + WH * s * 0.3)
+		FX.scale.Scale = s * 0.4
+		resize(p, s, 0.45, BOUNCE, Enum.EasingDirection.Out, function() if FX.arrive then FX.arrive() end end)
+		pcall(UI.refreshActive)
+	end
+	task.delay(12, function() if H.alive and not UI._ready then UI.ready() end end)
+end)()
+
+	return { UI = UI, notify = notify, Gui = Gui, Win = Win, H = H, S = S }
+end)()
+
 -- ================================================================== RADAR PANEL (black, v3)
 -- The classic black PV Finder window, now signed in with radar keys (Kinzaro_ / Impact_ / PV_) and
 -- painted with the radar's own colours and background picture (worst.homes dashboard -> Look).
@@ -1005,7 +2340,8 @@ local function fetchOne(url)
 	local ok, asset = pcall(function()
 		if not isfile(path) then
 			local res = reqFn({ Url = url, Method = "GET", Timeout = 20 })
-			if not (res and res.StatusCode == 200 and type(res.Body) == "string" and res.Body:sub(2, 4) == "PNG") then
+			local okType = type(res and res.Body) == "string" and (res.Body:sub(2, 4) == "PNG" or res.Body:sub(1, 2) == "\255\216")   -- PNG or JPG
+			if not (res and res.StatusCode == 200 and okType) then
 				return false
 			end
 			writefile(path, res.Body)
@@ -1166,21 +2502,32 @@ end
 local function corner(o, r) mk("UICorner", { CornerRadius = UDim.new(0, r) }, o) end
 local function stroke(o, c, t) mk("UIStroke", { Color = c, Thickness = t or 1.5 }, o) end
 
--- black / white / ash palette
+-- IMPACT palette (Dec 24, 2026): the same gold-on-dark glass as the Noble SPTS hub
 local C = {
-	panel   = Color3.fromRGB(16, 16, 18),
-	titlebar= Color3.fromRGB(9, 9, 10),
-	popup   = Color3.fromRGB(22, 22, 25),
-	card    = Color3.fromRGB(30, 30, 34),
-	box     = Color3.fromRGB(26, 26, 30),
-	line    = Color3.fromRGB(70, 70, 77),
-	ash     = Color3.fromRGB(140, 140, 148),
-	ashLite = Color3.fromRGB(185, 185, 192),
-	light   = Color3.fromRGB(228, 228, 231),
+	panel   = Color3.fromRGB(26, 26, 26),
+	titlebar= Color3.fromRGB(20, 20, 20),
+	popup   = Color3.fromRGB(30, 30, 30),
+	card    = Color3.fromRGB(38, 38, 38),
+	box     = Color3.fromRGB(17, 17, 17),
+	line    = Color3.fromRGB(72, 72, 72),
+	ash     = Color3.fromRGB(186, 181, 170),
+	ashLite = Color3.fromRGB(227, 189, 108),   -- IMPACT gold (slider fills + knobs, hover borders)
+	light   = Color3.fromRGB(222, 219, 212),   -- light text
 	white   = Color3.fromRGB(255, 255, 255),
 	black   = Color3.fromRGB(8, 8, 9),
-	track   = Color3.fromRGB(52, 52, 58),
-	select  = Color3.fromRGB(62, 62, 69),
+	track   = Color3.fromRGB(50, 40, 25),       -- IMPACT "off" (toggle tracks)
+	select  = Color3.fromRGB(125, 101, 57),     -- IMPACT "on" (toggle tracks, chosen option)
+}
+-- IMPACT look: pictures + gold shimmer, shared by the title, borders and banners
+local IMPACT = {
+	crown  = "https://raw.githubusercontent.com/AsaiyaSCRIPTS/Ui-loadimage/main/IMPACT_crown.png",
+	banner = "https://raw.githubusercontent.com/AsaiyaSCRIPTS/Ui-loadimage/main/IMPACT_banner.jpg",
+	gold   = ColorSequence.new({
+		ColorSequenceKeypoint.new(0.00, Color3.fromRGB(170, 115, 28)), ColorSequenceKeypoint.new(0.30, Color3.fromRGB(255, 200, 80)),
+		ColorSequenceKeypoint.new(0.48, Color3.fromRGB(255, 250, 228)), ColorSequenceKeypoint.new(0.62, Color3.fromRGB(255, 236, 170)),
+		ColorSequenceKeypoint.new(1.00, Color3.fromRGB(170, 115, 28)),
+	}),
+	EMBERS = true,   -- gold embers rising behind the window (like SPTS). false = off (a little more FPS on weak phones)
 }
 
 -- the radar this window belongs to (picked by the saved key; Kinzaro when there is none)
@@ -1221,14 +2568,14 @@ FX.getLook = function(radar)
 end
 -- the window's colours for one Look. No colours set = the original black PV Finder window.
 FX.theme = function(look, free)
-	if free then look = {} end
+	look = {}   -- IMPACT look for every radar (Dec 24): the dashboard's colours / wallpaper / logo are not used
 	local T = { C = {}, K = {}, look = look }
 	local bg, acc = FX.hex(look.bg), FX.hex(look.accent)
 	if not (bg or acc or FX.hex(look.line) or FX.hex(look.card)) then
 		for _, k in ipairs(FX.PAL) do T.C[k] = FX.ORIG[k] end
-		T.K = { join = FX.ORIG.light, top = Color3.fromRGB(26, 26, 30), bottom = Color3.fromRGB(11, 11, 13), tTop = Color3.fromRGB(40, 40, 45),
-			tBot = Color3.fromRGB(10, 10, 12), mTop = Color3.fromRGB(34, 34, 38), mBot = Color3.fromRGB(10, 10, 12) }
-		T.shine = ColorSequence.new({ ColorSequenceKeypoint.new(0, Color3.fromRGB(70, 70, 78)), ColorSequenceKeypoint.new(0.5, Color3.new(1, 1, 1)), ColorSequenceKeypoint.new(1, Color3.fromRGB(70, 70, 78)) })
+		T.K = { join = FX.ORIG.card, top = Color3.fromRGB(30, 30, 30), bottom = Color3.fromRGB(16, 16, 16), tTop = Color3.fromRGB(28, 28, 28),
+			tBot = Color3.fromRGB(18, 18, 18), mTop = Color3.fromRGB(38, 38, 38), mBot = Color3.fromRGB(16, 16, 16) }
+		T.shine = IMPACT.gold
 	else
 		local wall = (tonumber(look.wallV) or 0) > 0
 		bg = bg or Color3.fromRGB(5, 5, 14); acc = acc or Color3.fromRGB(33, 39, 196)
@@ -1246,7 +2593,7 @@ FX.theme = function(look, free)
 		T.K = { join = join, top = top, bottom = bg, tTop = FX.mix(bg, acc, 0.45), tBot = FX.mix(bg, Color3.new(0, 0, 0), 0.3), mTop = top, mBot = bg }
 		T.shine = ColorSequence.new({ ColorSequenceKeypoint.new(0, line), ColorSequenceKeypoint.new(0.5, hi), ColorSequenceKeypoint.new(1, line) })
 	end
-	T.title = free and "FREE RADAR" or (type(look.name) == "string" and look.name ~= "") and (look.name:upper() .. " RADAR") or nil
+	T.title = nil   -- the title bar always says [IMPACT] (see the title bar below)
 	T.logo = (tonumber(look.logoV) or 0) > 0 and (CONFIG.HUB_HTTP .. (FX.RADARS[FX.radar] or "/kinzaro") .. "/pv/site/gamepic?pic=logo&v=" .. tostring(look.logoV) .. "&f=/" .. tostring(FX.radar) .. "-logo-" .. tostring(look.logoV) .. ".png") or nil
 	return T
 end
@@ -1262,7 +2609,8 @@ do
 	FX.themeKey = (a and type(a.key) == "string" and a.key ~= "") and FX.radar or "free"
 end
 FX.useTheme(FX.themeKey == "free" and FX.theme({}, true) or FX.theme(FX.getLook(FX.radar)))
-if FX.T.logo then CONFIG.MINI_ICON = FX.T.logo end
+CONFIG.MINI_ICON = IMPACT.crown   -- the IMPACT crown: title bar + minimised box
+CONFIG.TITLE = "[IMPACT]"
 
 local RAINBOW = ColorSequence.new({
 	ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 80, 80)),
@@ -1291,6 +2639,25 @@ local gui = mk("ScreenGui", {
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 }, parentGui)
 
+-- SPTS fonts (Dec 24): every text in the window uses Source Sans like the IMPACT hubs (a little bigger, it runs smaller
+-- than Gotham). Done once per text object as it is added; SetAttribute("IF") marks the ones already done / to skip.
+do
+	local MAP = {
+		[Enum.Font.GothamBlack] = Enum.Font.SourceSansBold, [Enum.Font.GothamBold] = Enum.Font.SourceSansSemibold,
+		[Enum.Font.GothamMedium] = Enum.Font.SourceSans, [Enum.Font.Gotham] = Enum.Font.SourceSans,
+	}
+	local function refont(o)
+		if not (o:IsA("TextLabel") or o:IsA("TextButton") or o:IsA("TextBox")) or o:GetAttribute("IF") then return end
+		o:SetAttribute("IF", true)
+		local f = MAP[o.Font]
+		if not f then return end
+		o.Font = f
+		if not o.TextScaled then o.TextSize = o.TextSize + 2 end
+	end
+	gui.DescendantAdded:Connect(function(o) pcall(refont, o) end)
+	FX.refont = refont   -- (the IMPACT window uses it too)
+end
+
 local main = mk("Frame", {
 	Size = UDim2.new(0, 540, 0, 440),   -- GLASSY LAYOUT (Dec 24): wider, sidebar + tabs
 	Position = UDim2.new(0.5, -270, 0, 50),
@@ -1303,7 +2670,7 @@ mk("UIGradient", {
 	Color = ColorSequence.new(FX.K.top, FX.K.bottom),
 }, main)
 -- thick border with a shine that slowly travels around it
-FX.stroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 3 }, main)
+FX.stroke = mk("UIStroke", { Color = Color3.new(1, 1, 1), Thickness = 1.6 }, main)
 FX.grad = mk("UIGradient", { Color = FX.shine }, FX.stroke)
 local mainScale = mk("UIScale", { Scale = 0.9 }, main)
 -- the radar's background picture behind everything (dimmed like the website); none = plain window
@@ -1314,16 +2681,60 @@ FX.setWall = function(look)
 		FX.wallDim = mk("Frame", { Size = UDim2.new(1, 0, 1, 0), BackgroundColor3 = Color3.new(0, 0, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, main)
 		corner(FX.wallDim, 14)
 	end
-	FX.wall.Image = ""
-	FX.wallDim.BackgroundTransparency = 1
-	local v = tonumber(look.wallV) or 0
-	if v <= 0 then return end
-	local dim = math.clamp(tonumber(look.dim) or 55, 0, 95) / 100
-	loadImage({ CONFIG.HUB_HTTP .. (FX.RADARS[FX.radar] or "/kinzaro") .. "/pv/site/gamepic?pic=wall&v=" .. tostring(v) .. "&f=/" .. tostring(FX.radar) .. "-wall-" .. tostring(v) .. ".png" }, function(asset)
-		if FX.wall and FX.wall.Parent and FX.look == look then FX.wall.Image = asset; FX.wallDim.BackgroundTransparency = 1 - dim end
+	-- IMPACT banner behind everything, like SPTS (the radar's own wallpaper is not used)
+	if FX.wall.Image ~= "" then return end
+	loadImage({ IMPACT.banner }, function(asset)
+		if FX.wall and FX.wall.Parent then
+			FX.wall.Image, FX.wall.ImageTransparency = asset, 1
+			FX.wallDim.BackgroundTransparency = 0.4
+			tween(FX.wall, 0.8, { ImageTransparency = 0.55 })
+		end
 	end)
 end
 FX.setWall(FX.look)
+-- gold embers rising behind everything + the [IMPACT] title shimmer (like SPTS). ~30 fps, only while the window is open.
+task.defer(function()
+	local layer = mk("Frame", { Name = "Embers", Size = UDim2.new(1, 0, 1, 0), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, main)
+	local parts = {}
+	local function rnd(a, b) return a + math.random() * (b - a) end
+	local function respawn(p)
+		local w, h = main.AbsoluteSize.X / math.max(mainScale.Scale, 0.1), main.AbsoluteSize.Y / math.max(mainScale.Scale, 0.1)
+		p.t, p.life, p.x, p.y = 0, rnd(6, 12), rnd(0, math.max(w, 100)), rnd(h * 0.5, h + 10)
+		p.speed, p.drift, p.phase, p.sway, p.size = rnd(24, 56), rnd(-6, 6), rnd(0, 6.3), rnd(6, 20), rnd(2.5, 5.5)
+		p.f.BackgroundColor3 = math.random() < 0.35 and Color3.fromRGB(255, math.random(135, 180), 80) or Color3.fromRGB(235, 195, 110)
+	end
+	if IMPACT.EMBERS then
+		for i = 1, 22 do
+			local f = mk("Frame", { AnchorPoint = Vector2.new(0.5, 0.5), BackgroundTransparency = 1, BorderSizePixel = 0, ZIndex = 0 }, layer)
+			mk("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+			parts[i] = { f = f }
+			respawn(parts[i])
+			parts[i].t = rnd(0, parts[i].life)
+		end
+	end
+	local waited, t = 0, 0
+	local hb
+	hb = game:GetService("RunService").Heartbeat:Connect(function(dt)
+		if stopped or not gui.Parent then hb:Disconnect() return end
+		waited = waited + dt
+		if waited < 1 / 30 then return end
+		dt, waited = math.min(waited, 0.1), 0
+		t = t + dt
+		if not main.Visible then return end
+		if FX.goldText then FX.goldText.Offset = Vector2.new((t * 0.55) % 3 - 1.5, 0) end
+		for _, p in ipairs(parts) do
+			p.t = p.t + dt
+			if p.t >= p.life then respawn(p) end
+			local k = p.t / p.life
+			local y = p.y - p.speed * p.t
+			local a = math.min(k / 0.12, 1) * (1 - math.max((k - 0.4) / 0.6, 0)) * math.clamp((y - 38) / 100, 0, 1)
+			local sz = p.size * (1 - 0.4 * k)
+			p.f.Position = UDim2.new(0, p.x + p.drift * p.t + math.sin(p.phase + p.t * 1.4) * p.sway, 0, y)
+			p.f.Size = UDim2.new(0, sz, 0, sz)
+			p.f.BackgroundTransparency = 1 - a * 0.75
+		end
+	end)
+end)
 -- a key for another radar was entered: repaint the window in that radar's Look (cards are rebuilt by the new feed)
 FX.retheme = function(want)
 	want = want or FX.radar
@@ -1358,10 +2769,7 @@ FX.retheme = function(want)
 	if FX.grad then FX.grad.Color = FX.shine end
 	if FX.miniGrad then FX.miniGrad.Color = FX.shine end
 	FX.setWall(new.look)
-	if FX.logo then
-		FX.logo.Image = ""
-		if new.logo then loadImage({ new.logo }, function(asset) if FX.logo and FX.logo.Parent and FX.T == new then FX.logo.Image = asset end end) end
-	end
+	-- (IMPACT: the crown in the title bar stays as it is)
 end
 -- free <-> key, or a key for another radar: repaint when the wanted theme changes
 FX.sync = function()
@@ -1409,7 +2817,7 @@ mk("UIGradient", { Rotation = 90, Color = ColorSequence.new(FX.K.tTop, FX.K.tBot
 
 -- shimmer line under the title
 FX.line = mk("Frame", {
-	Size = UDim2.new(1, -20, 0, 2), Position = UDim2.new(0, 10, 1, -3), BackgroundColor3 = Color3.new(1, 1, 1), BorderSizePixel = 0,
+	Size = UDim2.new(1, -20, 0, 1), Position = UDim2.new(0, 10, 1, -2), BackgroundColor3 = C.ashLite, BackgroundTransparency = 0.35, BorderSizePixel = 0,
 }, title)
 FX.shimmer = mk("UIGradient", {
 	Transparency = NumberSequence.new({
@@ -1428,11 +2836,21 @@ if CAN_IMG and CONFIG.MINI_ICON ~= "" then
 		if FX.logo and FX.logo.Parent then FX.logo.Image = asset end
 	end)
 end
-mk("TextLabel", {
-	Size = UDim2.new(1, -(titleX + 238), 1, 0), Position = UDim2.new(0, titleX, 0, 0), BackgroundTransparency = 1,   -- room for the TIME LEFT pill
-	Text = CONFIG.TITLE, TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 15,
-	TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
-}, title)
+-- SPTS title: crown + [IMPACT] in gold Merriweather (shimmering) + "PV Finder"
+do
+	local logo = mk("TextLabel", {
+		Size = UDim2.new(0, 96, 1, -2), Position = UDim2.new(0, titleX, 0, 0), BackgroundTransparency = 1,
+		Text = "[IMPACT]", TextColor3 = C.white, Font = Enum.Font.Merriweather, TextSize = 19,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, title)
+	logo:SetAttribute("IF", true)   -- (keeps its font)
+	FX.goldText = mk("UIGradient", { Color = IMPACT.gold, Rotation = 15 }, logo)
+	mk("TextLabel", {
+		Size = UDim2.new(1, -(titleX + 104 + 238), 1, 0), Position = UDim2.new(0, titleX + 102, 0, 0), BackgroundTransparency = 1,   -- room for the TIME LEFT pill
+		Text = "PV Finder", TextColor3 = C.ash, Font = Enum.Font.SourceSans, TextSize = 17,
+		TextXAlignment = Enum.TextXAlignment.Left, TextTruncate = Enum.TextTruncate.AtEnd,
+	}, title)
+end
 
 -- live dot: pulses while connected, goes grey when not
 FX.dot = mk("Frame", {
@@ -1559,10 +2977,11 @@ do
 	FX.lastVal  = line(22, 14, Enum.Font.GothamBold, 11, C.light)
 	FX.lastWhen = line(37, 13, Enum.Font.Gotham, 10, C.ash)
 	FX.lastBtn = I18N.bind(mk("TextButton", {
-		Size = UDim2.new(1, -21, 0, 22), Position = UDim2.new(0, 15, 1, -28), BackgroundColor3 = C.light,
-		Text = "", TextColor3 = C.black, Font = Enum.Font.GothamBlack, TextSize = 11, Visible = false,
+		Size = UDim2.new(1, -21, 0, 22), Position = UDim2.new(0, 15, 1, -28), BackgroundColor3 = C.panel,
+		Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 11, Visible = false,
 	}, card), "s_rejoin")
 	corner(FX.lastBtn, 6)
+	stroke(FX.lastBtn, C.line, 1.2)
 	FX.lastBtn.MouseButton1Click:Connect(function() if FX.rejoin then FX.rejoin() end end)
 	head(122, "s_act")
 	FX.actList = mk("ScrollingFrame", {
@@ -1682,7 +3101,10 @@ FX.tab = function(k)
 		local on = n == k
 		t.page.Visible = on
 		t.btn.BackgroundTransparency = on and 0 or 1
-		t.btn.TextColor3 = on and C.white or C.ash
+		t.btn.BackgroundColor3 = C.card
+		t.btn.TextColor3 = on and C.ashLite or C.ash
+		local ts = t.btn:FindFirstChild("PillEdge") or mk("UIStroke", { Name = "PillEdge", Color = C.ashLite, Thickness = 1.2 }, t.btn)
+		ts.Enabled = on
 	end
 	if k == "eggs" and auto.drawEggs then auto.drawEggs() end
 end
@@ -1706,7 +3128,12 @@ mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UD
 local function statBox(parent, cols, order, key)
 	local box = mk("Frame", { Size = UDim2.new(1 / cols, -math.floor(4 * (cols - 1) / cols + 0.5), 1, 0), BackgroundColor3 = C.box, LayoutOrder = order }, parent)
 	corner(box, 9)
-	local bs = mk("UIStroke", { Color = C.line, Thickness = 2 }, box)
+	local bs = mk("UIStroke", { Color = C.line, Thickness = 1.5 }, box)
+	local arrow = mk("TextLabel", {
+		Size = UDim2.new(0, 14, 0, 14), Position = UDim2.new(1, -16, 1, -18), BackgroundTransparency = 1,
+		Text = "▾", TextColor3 = C.ash, Font = Enum.Font.SourceSansBold, TextSize = 16,
+	}, box)
+	arrow:SetAttribute("IF", true)
 	local head = mk("TextLabel", {
 		Name = "Head", Size = UDim2.new(1, 0, 0, 14), Position = UDim2.new(0, 0, 0, 5), BackgroundTransparency = 1,
 		Text = "", TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 9,
@@ -1859,7 +3286,7 @@ local function makeSlider(titleKey, onValue, onLive, onDone)
 		Visible = false, ZIndex = 20,
 	}, body)
 	corner(frame, 10)
-	stroke(frame, C.ash, 2)
+	stroke(frame, C.ashLite, 1.5)
 	local pop = { frame = frame, pos = UDim2.new(0, 8, 0, POPUP_Y) }
 
 	I18N.bind(mk("TextLabel", {
@@ -1874,7 +3301,7 @@ local function makeSlider(titleKey, onValue, onLive, onDone)
 	}, frame)
 
 	local area = mk("Frame", { Size = UDim2.new(1, -28, 0, 44), Position = UDim2.new(0, 14, 0, 38), BackgroundTransparency = 1 }, frame)
-	local track = mk("Frame", { Size = UDim2.new(1, 0, 0, 8), Position = UDim2.new(0, 0, 0, 8), BackgroundColor3 = C.track }, area)
+	local track = mk("Frame", { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 0, 10), BackgroundColor3 = C.line }, area)
 	corner(track, 4)
 	local fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite }, track)
 	corner(fill, 4)
@@ -1888,11 +3315,10 @@ local function makeSlider(titleKey, onValue, onLive, onDone)
 	end
 
 	local knob = mk("Frame", {
-		Size = UDim2.new(0, 22, 0, 22), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 12),
-		BackgroundColor3 = C.white,
+		Size = UDim2.new(0, 16, 0, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 12),
+		BackgroundColor3 = C.ashLite,
 	}, area)
-	corner(knob, 11)
-	stroke(knob, C.ash, 3)
+	corner(knob, 8)
 	pop.items = collect(frame)
 
 	local pos = 0
@@ -1987,7 +3413,7 @@ local dropFrame = mk("Frame", {
 	Visible = false, ZIndex = 20,
 }, body)
 corner(dropFrame, 10)
-stroke(dropFrame, C.ash, 2)
+stroke(dropFrame, C.ashLite, 1.5)
 local dropPop = { frame = dropFrame, pos = UDim2.new(0.75, -48, 0, POPUP_Y) }   -- under the RARITY box (right end of the row)
 
 -- the list scrolls: only the first rows show until you drag/scroll down
@@ -2089,7 +3515,7 @@ do
 		Visible = false, ZIndex = 20,
 	}, body)
 	corner(frame, 10)
-	stroke(frame, C.ash, 2)
+	stroke(frame, C.ashLite, 1.5)
 	auto.pop = { frame = frame, pos = UDim2.new(0, 8, 0, POPUP_Y) }
 
 	mk("TextLabel", {
@@ -2147,7 +3573,7 @@ do
 		Visible = false, ZIndex = 20,
 	}, body)
 	corner(frame, 10)
-	stroke(frame, C.ash, 2)
+	stroke(frame, C.ashLite, 1.5)
 	D.pop = { frame = frame, pos = UDim2.new(0, 8, 0, POPUP_Y) }
 	I18N.bind(mk("TextLabel", {
 		Size = UDim2.new(1, -24, 0, 18), Position = UDim2.new(0, 12, 0, 8), BackgroundTransparency = 1,
@@ -2167,15 +3593,15 @@ do
 			Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 11,
 			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 23,
 		}, btn), "d_hide")
-		local track = mk("Frame", { Size = UDim2.new(0, 34, 0, 18), Position = UDim2.new(1, -40, 0.5, -9), BackgroundColor3 = C.box, ZIndex = 23 }, btn)
+		local track = mk("Frame", { Size = UDim2.new(0, 38, 0, 20), Position = UDim2.new(1, -44, 0.5, -10), BackgroundColor3 = C.track, ZIndex = 23 }, btn)
 		corner(track, 9)
-		local knob = mk("Frame", { Size = UDim2.new(0, 14, 0, 14), Position = UDim2.new(0, 2, 0.5, -7), BackgroundColor3 = C.ash, ZIndex = 24 }, track)
-		corner(knob, 7)
+		local knob = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), Position = UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = C.white, ZIndex = 24 }, track)
+		corner(knob, 8)
 		D.drawHide = function()
 			local on = auto.hideSite ~= false
-			btn.BackgroundColor3 = on and C.select or C.card
-			track.BackgroundColor3 = on and Color3.fromRGB(56, 199, 120) or Color3.fromRGB(235, 80, 80)
-			knob.Position = on and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
+			btn.BackgroundColor3 = C.card
+			track.BackgroundColor3 = on and C.select or C.track
+			knob.Position = on and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8)
 			knob.BackgroundColor3 = C.white
 		end
 		btn.MouseButton1Click:Connect(function()
@@ -2202,16 +3628,16 @@ do
 			Text = "", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 22,
 		}, head)
-		S.track = mk("Frame", { Size = UDim2.new(0, 38, 0, 20), Position = UDim2.new(1, -46, 0.5, -10), BackgroundColor3 = C.box, ZIndex = 22 }, head)
+		S.track = mk("Frame", { Size = UDim2.new(0, 38, 0, 20), Position = UDim2.new(1, -46, 0.5, -10), BackgroundColor3 = C.track, ZIndex = 22 }, head)
 		corner(S.track, 10)
-		S.knob = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), Position = UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = C.ash, ZIndex = 23 }, S.track)
+		S.knob = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), Position = UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = C.white, ZIndex = 23 }, S.track)
 		corner(S.knob, 8)
 		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 22), Position = UDim2.new(0, 18, 0, y + 32), BackgroundTransparency = 1, ZIndex = 21 }, frame)
-		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0.5, -3), BackgroundColor3 = C.track, ZIndex = 21 }, area)
+		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 0.5, -2), BackgroundColor3 = C.line, ZIndex = 21 }, area)
 		corner(bar, 3)
 		S.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite, ZIndex = 22 }, bar)
 		corner(S.fill, 3)
-		S.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), BackgroundColor3 = C.white, ZIndex = 23 }, area)
+		S.dot = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0), BackgroundColor3 = C.ashLite, ZIndex = 23 }, area)
 		corner(S.dot, 9)
 		I18N.bind(mk("TextLabel", {
 			Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, y + 56), BackgroundTransparency = 1,
@@ -2225,11 +3651,11 @@ do
 			S.num.TextColor3 = on and C.white or C.ash
 			S.fill.Size = UDim2.new(k, 0, 1, 0); S.dot.Position = UDim2.new(k, 0, 0.5, 0)
 			S.fill.BackgroundColor3 = on and C.ashLite or C.ash
-			local tp = { BackgroundColor3 = on and Color3.fromRGB(56, 199, 120) or Color3.fromRGB(235, 80, 80) }
+			local tp = { BackgroundColor3 = on and C.select or C.track }
 			local kp = { Position = on and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = C.white }
 			if animate then tween(S.track, 0.18, tp); tween(S.knob, 0.18, kp)
 			else S.track.BackgroundColor3 = tp.BackgroundColor3; S.knob.Position = kp.Position; S.knob.BackgroundColor3 = kp.BackgroundColor3 end
-			head.BackgroundColor3 = on and C.select or C.card
+			head.BackgroundColor3 = C.card
 		end
 		local function changed() saveSettings(); auto.drawDelays(); if ACC and ACC.tellAuto then ACC.tellAuto() end end
 		head.MouseButton1Click:Connect(function() setOn(not getOn()); S.draw(true); changed() end)
@@ -2267,7 +3693,7 @@ do
 			TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21,
 		}, frame)
 		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 138), BackgroundTransparency = 1, ZIndex = 21 }, frame)
-		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 6), BackgroundColor3 = C.track, ZIndex = 21 }, area)
+		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 0, 7), BackgroundColor3 = C.line, ZIndex = 21 }, area)
 		corner(bar, 3)
 		M2.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite, ZIndex = 22 }, bar)
 		corner(M2.fill, 3)
@@ -2277,7 +3703,7 @@ do
 				BackgroundTransparency = 1, Text = t[1], TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 21,
 			}, area)
 		end
-		M2.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.white, ZIndex = 23 }, area)
+		M2.dot = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.ashLite, ZIndex = 23 }, area)
 		corner(M2.dot, 9)
 		M2.draw = function()
 			local k = math.clamp(valueToPos(tonumber(auto.siteMin) or 0), 0, 1)
@@ -2316,7 +3742,7 @@ do
 			TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21,
 		}, frame)
 		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 230), BackgroundTransparency = 1, ZIndex = 21 }, frame)
-		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 6), BackgroundColor3 = C.track, ZIndex = 21 }, area)
+		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 0, 7), BackgroundColor3 = C.line, ZIndex = 21 }, area)
 		corner(bar, 3)
 		M.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite, ZIndex = 22 }, bar)
 		corner(M.fill, 3)
@@ -2326,7 +3752,7 @@ do
 				BackgroundTransparency = 1, Text = t[1], TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 21,
 			}, area)
 		end
-		M.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.white, ZIndex = 23 }, area)
+		M.dot = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.ashLite, ZIndex = 23 }, area)
 		corner(M.dot, 9)
 		I18N.bind(mk("TextLabel", {
 			Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, 262), BackgroundTransparency = 1,
@@ -2404,7 +3830,7 @@ do
 		TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14, TextXAlignment = Enum.TextXAlignment.Right,
 	}, ed)
 	local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 34), BackgroundTransparency = 1 }, ed)
-	local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 6), BackgroundColor3 = C.track }, area)
+	local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 4), Position = UDim2.new(0, 0, 0, 7), BackgroundColor3 = C.line }, area)
 	corner(bar, 3)
 	G.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite }, bar)
 	corner(G.fill, 3)
@@ -2414,7 +3840,7 @@ do
 			BackgroundTransparency = 1, Text = t[1], TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 9,
 		}, area)
 	end
-	G.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.white }, area)
+	G.dot = mk("Frame", { Size = UDim2.new(0, 16, 0, 16), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.ashLite }, area)
 	corner(G.dot, 9)
 	local chips = mk("Frame", { Size = UDim2.new(1, -16, 0, 24), Position = UDim2.new(0, 8, 0, 80), BackgroundTransparency = 1 }, ed)
 	mk("UIListLayout", { FillDirection = Enum.FillDirection.Horizontal, Padding = UDim.new(0, 4), SortOrder = Enum.SortOrder.LayoutOrder }, chips)
@@ -3074,6 +4500,11 @@ local function makeCard(a, delay)
 		Text = L("join"), TextColor3 = (FX.K.join.R * 0.299 + FX.K.join.G * 0.587 + FX.K.join.B * 0.114) > 0.6 and C.black or C.white, Font = Enum.Font.GothamBlack, TextSize = 16,
 	}, c)
 	corner(join, 8)
+	if not th then
+		local js = mk("UIStroke", { Color = C.line, Thickness = 1.5 }, join)
+		join.MouseEnter:Connect(function() tween(js, 0.15, { Color = C.ashLite }) end)
+		join.MouseLeave:Connect(function() tween(js, 0.2, { Color = C.line }) end)
+	end
 	if th then
 		join.BackgroundColor3 = DARK_TILE
 		join.TextColor3 = C.white
@@ -4362,7 +5793,7 @@ ACC.build = function()
 		Position = UDim2.new(0.5, 0, 0.5, 0), BackgroundColor3 = C.popup,
 	}, dim)
 	corner(card, 10)
-	stroke(card, C.ash, 2)
+	stroke(card, C.ashLite, 1.5)
 	local scale = mk("UIScale", { Scale = 0.8 }, card)   -- pop in / pop out
 	local ui = { dim = dim, card = card, scale = scale, open = false }
 	local function label(size, pos, text, color, font, ts)
@@ -4388,10 +5819,11 @@ ACC.build = function()
 	corner(ui.input, 6)
 	stroke(ui.input, C.line, 1.5)
 	ui.btn = mk("TextButton", {
-		Size = UDim2.new(1, -28, 0, 36), Position = UDim2.new(0, 14, 0, 102), BackgroundColor3 = C.light,
-		Text = "Login", TextColor3 = C.black, Font = Enum.Font.GothamBlack, TextSize = 14,
+		Size = UDim2.new(1, -28, 0, 36), Position = UDim2.new(0, 14, 0, 102), BackgroundColor3 = C.card,
+		Text = "Login", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14,
 	}, card)
 	corner(ui.btn, 8)
+	stroke(ui.btn, C.line, 1.5)
 	ui.status = label(UDim2.new(1, -28, 0, 40), UDim2.new(0, 14, 0, 144), "", C.ash, Enum.Font.GothamBold, 11)
 	ui.status.TextWrapped = true
 	ui.status.TextYAlignment = Enum.TextYAlignment.Top
@@ -4503,6 +5935,240 @@ hubVal.MouseButton1Click:Connect(function()
 	if ACC.busy then return end
 	ACC.showLogin()
 end)
+
+-- ================================================================== IMPACT MENU (Dec 24, 2026)
+-- Every PV Finder feature, on the SPTS window. Same functions as before; only how it looks changed.
+-- The old black window is kept (hidden) because the egg cards, settings and sign-in still use its pieces.
+;(function()
+	local UI, notify, IS = IMP.UI, IMP.notify, IMP.S
+	main.Visible = false
+	if FX.mini then FX.mini.Visible = false end
+	FX.minimize = function() UI.minimize(true) end
+	FX.restore = function() UI.minimize(false) end
+	if FX.refont then IMP.Gui.DescendantAdded:Connect(function(o) pcall(FX.refont, o) end) end
+	-- the SPTS close button (Unload) does what the old X did
+	IMP.H.Unload = function()
+		if ACC.ban and ACC.ban.kind == "expired" then
+			local last = ACC.readLastKey()
+			last.expired = false
+			ACC.writeLastKey(last)
+		end
+		IMP.H.alive = false
+		stopped = true
+		env.EGG_HUB_RUNNING = nil
+		env.EGG_HUB_SYNC = nil
+		for _, c in ipairs(IMP.H.conns) do pcall(function() c:Disconnect() end) end
+		for _, i in ipairs(IMP.H.insts) do pcall(function() i:Destroy() end) end
+		pcall(function() gui:Destroy() end)
+	end
+
+	-- values: picked from a list (like SPTS dropdowns) or typed ("7.5B")
+	local PRE = { "0", "1M", "10M", "100M", "1B", "10B", "25B", "50B", "100B", "250B", "500B", "1T", "10T", "100T", "1Qa" }
+	local MULT = { [""] = 1, k = 1e3, m = 1e6, b = 1e9, t = 1e12, qa = 1e15, qi = 1e18 }
+	local function parse(t)
+		t = tostring(t or ""):gsub("%s", ""):gsub(",", ""):gsub("^%$", ""):gsub("/[sS]$", "")
+		local n, suf = t:match("^([%d%.]+)(%a*)$")
+		local m = suf and MULT[suf:lower()]
+		n = tonumber(n)
+		if not (n and m) then return nil end
+		return n * m
+	end
+	local function lbl(v) v = tonumber(v) or 0 return v > 0 and fmt(v) or "0" end
+	local RAR_NAMES, RAR_ID = {}, {}
+	for _, o in ipairs(RARITY.options) do RAR_NAMES[#RAR_NAMES + 1] = o.label RAR_ID[o.label] = o.id end
+	local function rarName(id) for _, o in ipairs(RARITY.options) do if o.id == id then return o.label end end return "All" end
+	local MODE_NAME = { once = "Join once", farm = "Join farm" }
+	local ST = {
+		showMin = lbl(filters.minValue), minJoin = lbl(auto.minValue), rarity = rarName(filters.rarity),
+		sort = ((filters.sort or CONFIG.SORT) == "newest") and "Newest first" or "Strongest first",
+		autoMode = MODE_NAME[auto.mode] or "Off", siteMin = lbl(auto.siteMin), hideMin = lbl(auto.delayMin),
+		delaySec = tonumber(auto.delaySec) or 8, vipSec = tonumber(auto.vipSec) or 30, lang = I18N.lang == "es" and "Español" or "English",
+	}
+	IS.hideSite, IS.delaySite, IS.vipDelay = auto.hideSite ~= false, auto.delay ~= false, auto.vipDelay ~= false
+	local function setShow(v)
+		setShowSlider(valueToPos(v)); filters.minValue = v; minVal.Text = fmt(v)
+		syncCards(); saveSettings()
+	end
+	local function setMinJoin(v)
+		setJoinSlider(valueToPos(v)); auto.minValue = v; minJoinVal.Text = fmt(v)
+		saveSettings(); if ACC.tellAuto then ACC.tellAuto() end
+		if auto.drawEggs then pcall(auto.drawEggs) end
+	end
+	local function delaysChanged() saveSettings(); if auto.drawDelays then pcall(auto.drawDelays) end; if ACC.tellAuto then ACC.tellAuto() end end
+
+	---------------------------------------------------------------- JOIN
+	local T = UI.tab("Join")
+	T:section("Egg list")
+	local joinInfo = T:label("Reading the radar...")
+	do
+		local sc = T:list(430)
+		if sc then
+			list.Parent = sc.Parent
+			list.Size, list.Position = UDim2.new(1, -10, 1, -10), UDim2.fromOffset(5, 5)
+			list.ScrollBarImageColor3 = C.ashLite
+			sc:Destroy()
+		end
+	end
+	T:section("Filters")
+	local paintShow = T:choice("Show min value", "showMin", PRE, function(o) local v = parse(o) if v then setShow(v) end end,
+		"Only list eggs worth this much per second or more.", ST)
+	T:input("Custom show min", "Type a value, e.g. 7.5B", function(text, enter)
+		local v = parse(text)
+		if not v then if enter then notify("Show min value", "That isn't a value. Try 7.5B or 250M.") end return end
+		setShow(v); ST.showMin = lbl(v); paintShow()
+	end)
+	T:choice("Rarity", "rarity", RAR_NAMES, function(o) setRarity(RAR_ID[o] or "All") end, "Which tier of egg the list shows.", ST)
+	T:choice("Sort", "sort", { "Strongest first", "Newest first" }, function(o)
+		filters.sort = (o == "Newest first") and "newest" or "value"
+		refreshSortUI(); saveSettings(); syncCards()
+	end, "Most valuable eggs at the top, or the newest ones.", ST)
+	T:section("Auto join")
+	local paintAuto
+	local function pickMode(o)
+		if not auto.keyed() then
+			notify("Auto join", "Key users only. Enter your radar key on the Account tab.")
+			ST.autoMode = "Off"
+			if paintAuto then paintAuto() end
+			return
+		end
+		local mode = (o == "Join once" and "once") or (o == "Join farm" and "farm") or nil
+		if mode then auto.mode, auto.on, auto.farmCycle = mode, true, nil
+		else auto.mode, auto.on, auto.farmCycle = nil, false, nil end
+		refreshAutoUI(true)
+		saveSettings()
+		FX.log(L("l_mode", mode == "once" and L("a_once") or mode == "farm" and L("a_farm") or L("a_off")))
+	end
+	paintAuto = T:choice("Auto join", "autoMode", { "Off", "Join once", "Join farm" }, pickMode,
+		"Join once: joins one egg, then turns off. Join farm: joins one, then re-arms when the next cycle's Secret / Eternal / Divine egg spawns. Key users only.", ST)
+	local paintMin = T:choice("Min join", "minJoin", PRE, function(o) local v = parse(o) if v then setMinJoin(v) end end,
+		"How much an egg must be worth per second before Auto join takes it.", ST)
+	T:input("Custom min join", "Type a value, e.g. 40B", function(text, enter)
+		local v = parse(text)
+		if not v then if enter then notify("Min join", "That isn't a value. Try 40B or 1.5T.") end return end
+		setMinJoin(v); ST.minJoin = lbl(v); paintMin()
+	end)
+	T:button("Rejoin last egg", function() if FX.rejoin then FX.rejoin() end end,
+		"Back to the server of the egg you joined last, while its cycle is still on.")
+	---------------------------------------------------------------- CONTROL (the radar's VIP)
+	T = UI.tab("Control")
+	T:section("Delays")
+	T:label("These only do something when the radar says you are its VIP.")
+	T:toggle("Hide from site", "hideSite", function(v) auto.hideSite = v == true; delaysChanged() end,
+		"New eggs of a server you join never go to the sites (or their History) that wave.")
+	T:toggle("Delay site", "delaySite", function(v) auto.delay = v == true; delaysChanged() end,
+		"Eggs worth the Delay site value or more reach the sites this many seconds after your panel. They still send.")
+	T:slider("Delay site seconds", "delaySec", 1, 300, 1, function(v) auto.delaySec = v; delaysChanged() end, "How long the sites wait for big eggs.", ST)
+	T:choice("Delay site value", "siteMin", PRE, function(o) local v = parse(o) if v then auto.siteMin = v; delaysChanged() end end,
+		"Eggs worth this or more get the Delay site wait.", ST)
+	T:choice("Hide value", "hideMin", PRE, function(o) local v = parse(o) if v then auto.delayMin = v; delaysChanged() end end,
+		"Hide from site hides eggs worth this much or more; cheaper eggs still reach the sites.", ST)
+	T:toggle("Delay VIP", "vipDelay", function(v) auto.vipDelay = v == true; delaysChanged() end,
+		"How long you stay after joining, then you hop. With Hide from site off, the sites get the egg after that.")
+	T:slider("Delay VIP seconds", "vipSec", 5, 120, 1, function(v) auto.vipSec = math.clamp(v, 5, 120); delaysChanged() end, "Seconds you stay before hopping.", ST)
+
+	---------------------------------------------------------------- EGGS (a value per Secret / Eternal / Divine egg, for Auto join)
+	T = UI.tab("Eggs")
+	-- each egg: its picture + a slider that snaps to Default / Never / Any / 1M ... 1Qa (Dec 24)
+	local EGG_STEPS = { "Default", "Never", "Any", "1M", "10M", "100M", "1B", "5B", "10B", "25B", "50B", "100B", "250B", "500B", "1T", "5T", "10T", "100T", "1Qa" }
+	local EST = {}
+	-- a saved value -> the stop it sits on (an old value between stops goes to the nearest one)
+	local function eggText(v)
+		if v == nil then return "Default" end
+		if v < 0 then return "Never" end
+		if v == 0 then return "Any" end
+		local best, bd = "Any", math.huge
+		for i = 4, #EGG_STEPS do
+			local sv = parse(EGG_STEPS[i])
+			local d = math.abs(math.log(sv, 10) - math.log(v, 10))
+			if d < bd then best, bd = EGG_STEPS[i], d end
+		end
+		return best
+	end
+	local function eggColor(t)
+		if t == "Never" then return Color3.fromRGB(235, 80, 80) end
+		if t == "Default" then return Color3.fromRGB(186, 181, 170) end
+		return nil
+	end
+	for _, tier in ipairs({ "Divine", "Eternal", "Secret" }) do
+		T:section(tier)
+		for _, name in ipairs(PET_LISTS[tier] or {}) do
+			local k = norm(name)
+			EST[k] = eggText(auto.eggMin[k])
+			T:steps(name, k, EGG_STEPS, function(o)
+				local v
+				if o == "Default" then v = nil elseif o == "Never" then v = -1 elseif o == "Any" then v = 0 else v = parse(o) end
+				auto.eggMin[k] = v
+				if auto.drawEggs then pcall(auto.drawEggs) end
+			end, "Auto join value for this egg. Default = Min join, Never = skip it, Any = any value, or that much per second or more.", EST, {
+				icon = "🥚", colorOf = eggColor, done = saveSettings,
+				iconLoad = function(set) loadImage(imageUrlsFor(name), set) end,
+			})
+		end
+	end
+
+	---------------------------------------------------------------- ACCOUNT (key, language, pop-ups)
+	T = UI.tab("Account")
+	T:section("Key")
+	local accInfo = T:label("Checking access...")
+	local keyText = ""
+	local function doLogin()
+		if ACC.busy then return end
+		local t = (keyText or ""):gsub("%s+", "")
+		if t == "" then notify("Key", "Paste your radar key first.") return end
+		ACC.busy = true
+		notify("Key", "Checking your key...")
+		task.spawn(function()
+			local ok, err = ACC.login(t)
+			ACC.busy = false
+			if ok then ACC.afterKey(); notify("Key", "Signed in.") else notify("Key", tostring(err or "Login failed.")) end
+		end)
+	end
+	T:input("Radar key", "Paste your key (Kinzaro_ / Impact_ / PV_ / EggBS_)", function(text, enter) keyText = text if enter then doLogin() end end)
+	T:button("Login", doLogin, "Signs in with the key you typed.")
+	T:button("Log out", function() ACC.logout("Logged out.", true); notify("Key", "Logged out - back on the free version.") end, "Forgets your key on this device.")
+	T:section("Display")
+	T:choice("Language", "lang", { "English", "Español" }, function(o) I18N.set(o == "Español" and "es" or "en") end, "Egg cards and the banner at the top.", ST)
+	T:toggle("Pop-up messages", "Notify", nil, "Shows a message card at the top for activity (joins, connection, key).")
+
+	-- activity lines also go to SPTS's Latest box (and a pop-up)
+	do
+		local oldLog = FX.log
+		FX.log = function(s, c)
+			oldLog(s, c)
+			pcall(notify, "Activity", tostring(s))
+		end
+	end
+
+	-- live texts: Home "Your stats", the Join line, the Account line, and Auto join when it changes by itself
+	task.spawn(function()
+		while not stopped and IMP.H.alive do
+			pcall(function()
+				local Sx = ACC.session
+				local access = (not Sx) and (ACC.checking and "Checking..." or "Offline") or Sx.staff and "Owner key"
+					or Sx.free and "Free" or ("Key (" .. tostring(Sx.name or LocalPlayer.Name) .. ")")
+				local left = (Sx and not Sx.free) and (Sx.unlimited and "No limit" or ACC.fmtLeft(Sx.expireClock - os.clock())) or "-"
+				local shown = 0
+				for _, a in ipairs(alerts) do if passes(a) then shown = shown + 1 end end
+				local mode = auto.keyed() and (auto.on and (auto.mode == "farm" and "Farm (armed)" or "Once (armed)") or (auto.mode == "farm" and "Farm (waiting)" or "Off")) or "Key only"
+				local J = FX.last
+				local lastTxt = (J and J.egg) and (tostring(J.egg) .. "  " .. formatValue(tonumber(J.value) or 0) .. "/s") or "None yet"
+				UI.homeStats({
+					"<b>Access</b>   " .. access, "<b>Time left</b>   " .. left,
+					("<b>Eggs listed</b>   %d of %d"):format(shown, #alerts), "<b>Auto join</b>   " .. mode,
+					"<b>Min join</b>   " .. fmt(auto.minValue) .. "/s", "<b>Last join</b>   " .. lastTxt,
+					"<b>Connection</b>   " .. ((Sx and not ACC.connBad) and (wsLive and "Live" or "Polling") or "Reconnecting"),
+				})
+				joinInfo(("<b>%d</b> eggs listed  ·  Show min %s  ·  %s  ·  Auto join: %s"):format(shown, fmt(filters.minValue), rarName(filters.rarity), mode))
+				accInfo(("<b>Access:</b> %s   ·   <b>Time left:</b> %s%s"):format(access, left,
+					(Sx and Sx.free) and ("   ·   Free shows eggs up to $" .. fmt(tonumber(Sx.freeMax) or 20e9) .. "/s, a little late") or ""))
+				local want = MODE_NAME[auto.mode] or "Off"
+				if ST.autoMode ~= want then ST.autoMode = want; paintAuto() end   -- (Farm re-arming / arriving turns it on and off by itself)
+			end)
+			task.wait(1)
+		end
+	end)
+	UI.ready()
+end)()
 
 -- ...and only then check the saved key, so no card exists yet to be caught by it
 task.spawn(function()
