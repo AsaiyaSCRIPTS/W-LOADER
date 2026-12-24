@@ -1933,7 +1933,7 @@ do
 	local D = {}
 	auto.dPop = D
 	local frame = mk("Frame", {
-		Size = UDim2.new(1, -16, 0, 300), Position = UDim2.new(0, 8, 0, POPUP_Y), BackgroundColor3 = C.popup,
+		Size = UDim2.new(1, -16, 0, 340), Position = UDim2.new(0, 8, 0, POPUP_Y), BackgroundColor3 = C.popup,
 		Visible = false, ZIndex = 20,
 	}, body)
 	corner(frame, 10)
@@ -1947,7 +1947,7 @@ do
 	-- HIDE FROM SITE (Dec 23): on = new eggs of a server you join never go to the sites or their History that wave (the relay does it)
 	do
 		local btn = mk("TextButton", {
-			Size = UDim2.new(0, 172, 0, 24), Position = UDim2.new(1, -184, 0, 5), BackgroundColor3 = C.card,
+			Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, 116), BackgroundColor3 = C.card,
 			Text = "", AutoButtonColor = false, ZIndex = 22,
 		}, frame)
 		corner(btn, 7)
@@ -1964,9 +1964,9 @@ do
 		D.drawHide = function()
 			local on = auto.hideSite ~= false
 			btn.BackgroundColor3 = on and C.select or C.card
-			track.BackgroundColor3 = on and C.light or C.box
+			track.BackgroundColor3 = on and Color3.fromRGB(56, 199, 120) or Color3.fromRGB(235, 80, 80)
 			knob.Position = on and UDim2.new(1, -16, 0.5, -7) or UDim2.new(0, 2, 0.5, -7)
-			knob.BackgroundColor3 = on and C.white or C.ash
+			knob.BackgroundColor3 = C.white
 		end
 		btn.MouseButton1Click:Connect(function()
 			auto.hideSite = auto.hideSite == false
@@ -2015,8 +2015,8 @@ do
 			S.num.TextColor3 = on and C.white or C.ash
 			S.fill.Size = UDim2.new(k, 0, 1, 0); S.dot.Position = UDim2.new(k, 0, 0.5, 0)
 			S.fill.BackgroundColor3 = on and C.ashLite or C.ash
-			local tp = { BackgroundColor3 = on and C.light or C.box }
-			local kp = { Position = on and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = on and C.white or C.ash }
+			local tp = { BackgroundColor3 = on and Color3.fromRGB(56, 199, 120) or Color3.fromRGB(235, 80, 80) }
+			local kp = { Position = on and UDim2.new(1, -18, 0.5, -8) or UDim2.new(0, 2, 0.5, -8), BackgroundColor3 = C.white }
 			if animate then tween(S.track, 0.18, tp); tween(S.knob, 0.18, kp)
 			else S.track.BackgroundColor3 = tp.BackgroundColor3; S.knob.Position = kp.Position; S.knob.BackgroundColor3 = kp.BackgroundColor3 end
 			head.BackgroundColor3 = on and C.select or C.card
@@ -2047,16 +2047,16 @@ do
 	do
 		local M = {}
 		I18N.bind(mk("TextLabel", {
-			Size = UDim2.new(0.6, -12, 0, 18), Position = UDim2.new(0, 12, 0, 120), BackgroundTransparency = 1,
+			Size = UDim2.new(0.6, -12, 0, 18), Position = UDim2.new(0, 12, 0, 152), BackgroundTransparency = 1,
 			Text = "", TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 11,
 			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
 		}, frame), "d_min")
 		M.num = mk("TextLabel", {
-			Size = UDim2.new(0.4, -12, 0, 18), Position = UDim2.new(0.6, 0, 0, 120), BackgroundTransparency = 1,
+			Size = UDim2.new(0.4, -12, 0, 18), Position = UDim2.new(0.6, 0, 0, 152), BackgroundTransparency = 1,
 			Text = "0", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21,
 		}, frame)
-		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 142), BackgroundTransparency = 1, ZIndex = 21 }, frame)
+		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 174), BackgroundTransparency = 1, ZIndex = 21 }, frame)
 		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 6), BackgroundColor3 = C.track, ZIndex = 21 }, area)
 		corner(bar, 3)
 		M.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite, ZIndex = 22 }, bar)
@@ -2070,7 +2070,7 @@ do
 		M.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.white, ZIndex = 23 }, area)
 		corner(M.dot, 9)
 		I18N.bind(mk("TextLabel", {
-			Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, 174), BackgroundTransparency = 1,
+			Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, 206), BackgroundTransparency = 1,
 			Text = "", TextColor3 = C.light, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 21,
 		}, frame), "d_mindesc")
@@ -2097,7 +2097,7 @@ do
 		end)
 		D.min = M
 	end
-	D.vip = section(206, "d_vip", "d_vipdesc", 5, 120,
+	D.vip = section(238, "d_vip", "d_vipdesc", 5, 120,
 		function() return auto.vipDelay end, function(v) auto.vipDelay = v end,
 		function() return auto.vipSec end, function(v) auto.vipSec = math.clamp(v, 5, 120) end)
 	D.pop.items = collect(frame)
