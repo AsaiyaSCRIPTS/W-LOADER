@@ -1435,19 +1435,41 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 	function UI.homeStats(lines) statsText.Text = table.concat(lines, "\n") end
 	TX(latestBox, "📝  Latest", 16, 10, 200, 28, {size = 22, font = BOLD, color = V.white})
 	F(latestBox, 16, 46, CW, 1, V.line)
-	local latestHolder = F(latestBox, 16, 50, CW, 222)
-	local latest = {}
-	local function drawLatest()
-		latestHolder:ClearAllChildren()
-		if #latest == 0 then TX(latestHolder, "Nothing yet.", 0, 4, CW, 30, {color = V.sub}) return end
-		for i, it in ipairs(latest) do
-			local y = (i - 1) * 31 + 2
-			TX(latestHolder, it.at, 0, y, 70, 30, {size = 17, color = V.sub})
-			pic(latestHolder, "💡", 86, y + 15, 15)
-			TX(latestHolder, it.text, 104, y, CW - 104, 30, {color = V.text, rich = true})
+	-- LATEST (Dec 24): the eggs you joined, newest on top, up to 1000; scrolls when they don't fit.
+	-- UI.latestAdd({at, text, icon, load}) puts one on top; UI.latestReset(list) redraws the whole list (newest first).
+	local latestHolder = inst("ScrollingFrame", {Name = "Latest", Position = UDim2.fromOffset(16, 50), Size = UDim2.fromOffset(CW + 8, 222), BackgroundTransparency = 1,
+		BorderSizePixel = 0, ScrollBarThickness = 5, ScrollBarImageColor3 = V.gold, CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollingDirection = Enum.ScrollingDirection.Y}, latestBox)
+	inst("UIListLayout", {SortOrder = Enum.SortOrder.LayoutOrder, Padding = UDim.new(0, 1)}, latestHolder)
+	local latestRows, latestN = {}, 0
+	local latestNone = TX(latestHolder, "No joins yet. Eggs you join show up here.", 0, 0, CW, 30, {color = V.sub})
+	latestNone.LayoutOrder = 1e9
+	function UI.latestAdd(it)
+		latestN = latestN + 1
+		local r = F(latestHolder, 0, 0, CW - 4, 30)
+		r.LayoutOrder = -latestN
+		TX(r, it.at, 0, 0, 96, 30, {size = 17, color = V.sub})
+		local ic = pic(r, it.icon or "🥚", 110, 15, 15)
+		if it.load then
+			pcall(it.load, function(asset)
+				if not (H.alive and ic and ic.Parent) then return end
+				inst("ImageLabel", {AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromOffset(110, 15), Size = UDim2.fromOffset(26, 26),
+					BackgroundTransparency = 1, Image = asset, ScaleType = Enum.ScaleType.Fit}, r)
+				ic:Destroy()
+			end)
 		end
+		TX(r, it.text, 130, 0, CW - 136, 30, {color = V.text, rich = true})
+		table.insert(latestRows, 1, r)
+		while #latestRows > 1000 do table.remove(latestRows):Destroy() end
+		latestNone.Visible = false
 	end
-	drawLatest()
+	function UI.latestReset(list)
+		for _, r in ipairs(latestRows) do r:Destroy() end
+		latestRows = {}
+		for i = math.min(#list, 1000), 1, -1 do UI.latestAdd(list[i]) end
+		latestNone.Visible = #latestRows == 0
+		latestHolder.CanvasPosition = Vector2.zero
+	end
 
 	----------------------------------------------------------------- notifications (IMPACT toast cards) + the Latest list
 	local toasts = inst("Frame", {Name = "Toasts", AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0, 14), Size = UDim2.fromOffset(440, 600), BackgroundTransparency = 1}, Gui)
@@ -1455,9 +1477,6 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 	local toastN = 0
 	notify = function(title, text, col)
 		title, text = tostring(title or ""), tostring(text or "")
-		table.insert(latest, 1, {at = os.date("%H:%M:%S"), text = "<b>" .. title .. "</b>  " .. text})
-		while #latest > 7 do table.remove(latest) end
-		pcall(drawLatest)
 		if not S.Notify then return end
 		toastN += 1
 		local f = inst("Frame", {Size = UDim2.fromOffset(420, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = V.window, BackgroundTransparency = 0.06, BorderSizePixel = 0, LayoutOrder = -toastN}, toasts)
@@ -4105,6 +4124,7 @@ local function joinServer(a)
 		local tc = TIER_BADGE[a.tier]
 		FX.log(L(via == "auto" and "l_auto" or "l_join", nm, fmt(tonumber(a.valueNum) or 0)),
 			tc and ("#%02X%02X%02X"):format(math.floor(tc.bg.R * 255 + 0.5), math.floor(tc.bg.G * 255 + 0.5), math.floor(tc.bg.B * 255 + 0.5)) or nil)
+		if FX.onJoin then pcall(FX.onJoin, a, via) end   -- Home > Latest
 		ACC.via = nil
 		if a.id then task.spawn(function() ACC.call("POST", "/pv/site/join?" .. ACC.who(), { id = a.id, via = via, job = a.jobId }, ACC.token) end) end
 	end
@@ -6141,6 +6161,38 @@ end)
 		FX.log = function(s, c)
 			oldLog(s, c)
 			pcall(notify, "Activity", tostring(s))
+		end
+	end
+
+	-- Home > Latest (Dec 24): every egg you join, newest first, up to 1000. Saved in a file, so it is still there after a hop.
+	do
+		local FILE, MAX, list = "PVFinder_joins.json", 1000, {}
+		pcall(function()
+			if type(isfile) == "function" and type(readfile) == "function" and isfile(FILE) then
+				local d = HttpService:JSONDecode(readfile(FILE))
+				for _, x in ipairs(type(d) == "table" and d or {}) do
+					if type(x) == "table" and tonumber(x.t) and #list < MAX then list[#list + 1] = x end
+				end
+			end
+		end)
+		local function item(x)
+			local t, now = os.date("*t", tonumber(x.t)), os.date("*t")
+			local at = (t.year == now.year and t.yday == now.yday) and ("%02d:%02d:%02d"):format(t.hour, t.min, t.sec)
+				or ("%02d/%02d %02d:%02d"):format(t.month, t.day, t.hour, t.min)
+			local name = ((type(x.mut) == "string" and x.mut ~= "") and (x.mut .. " ") or "") .. tostring(x.egg or "Egg")
+			return { at = at, icon = "🥚",
+				text = ('<b>%s</b>  <font color="#E3BD6C">%s/s</font>%s'):format(name, formatValue(tonumber(x.v) or 0), x.via == "auto" and '  <font color="#8C8C94">auto</font>' or ""),
+				load = function(set) loadImage(imageUrlsFor(x.egg), set) end }
+		end
+		local items = {}
+		for i, x in ipairs(list) do items[i] = item(x) end
+		pcall(UI.latestReset, items)
+		FX.onJoin = function(a, via)
+			local x = { t = os.time(), egg = tostring(a.egg or "Egg"), mut = a.mutation, v = tonumber(a.valueNum) or tonumber(a.value) or 0, tier = a.tier, via = via }
+			table.insert(list, 1, x)
+			while #list > MAX do table.remove(list) end
+			if type(writefile) == "function" then pcall(writefile, FILE, HttpService:JSONEncode(list)) end
+			pcall(UI.latestAdd, item(x))
 		end
 	end
 
