@@ -2149,7 +2149,7 @@ I18N.T = {
 		sl_show = "SHOW MIN / SEC", sl_join = "JOIN MIN / SEC",
 		sort_new = "SHOW:  NEWEST FIRST", sort_val = "SHOW:  STRONGEST FIRST",
 		r_all = "All", r_top = "Rare (S/E/D)",
-		a_keyonly = "KEY ONLY", a_whitelist = "WHITELIST", a_farm = "FARM", a_once = "ONCE", a_wait = "WAIT", a_off = "OFF",
+		a_keyonly = "KEY ONLY", a_whitelist = "WHITELIST", a_farm = "FARM", a_once = "ONCE", a_repeat = "REPEAT", a_wait = "WAIT", a_off = "OFF",
 		a_title = "AUTO JOIN", a_oncebtn = "JOIN ONCE", a_oncedesc = "Joins one egg, then turns off for good.",
 		a_farmbtn = "JOIN FARM", a_farmdesc = "Re-arms itself when the next cycle's S/E/D egg spawns.", a_offbtn = "TURN OFF",
 		delays = "DELAYS", d_title = "DELAYS", d_site = "DELAY SITE", d_vip = "DELAY VIP",
@@ -2189,7 +2189,7 @@ I18N.T = {
 		sl_show = "MOSTRAR MÍN / SEG", sl_join = "UNIRSE MÍN / SEG",
 		sort_new = "VER:  MÁS NUEVOS", sort_val = "VER:  MÁS FUERTES",
 		r_all = "Todas", r_top = "Raras (S/E/D)",
-		a_keyonly = "SOLO KEY", a_whitelist = "WHITELIST", a_farm = "FARMEO", a_once = "UNA VEZ", a_wait = "ESPERA", a_off = "NO",
+		a_keyonly = "SOLO KEY", a_whitelist = "WHITELIST", a_farm = "FARMEO", a_once = "UNA VEZ", a_repeat = "REPETIR", a_wait = "ESPERA", a_off = "NO",
 		a_title = "AUTO UNIRSE", a_oncebtn = "UNA VEZ", a_oncedesc = "Se une a un huevo y luego se apaga.",
 		a_farmbtn = "FARMEO", a_farmdesc = "Se vuelve a activar cuando sale el huevo S/E/D del siguiente ciclo.", a_offbtn = "APAGAR",
 		delays = "ESPERAS", d_title = "ESPERAS", d_site = "ESPERA SITIO", d_vip = "ESPERA VIP",
@@ -2485,7 +2485,7 @@ local function loadSettings()
 	end
 	if t then
 		auto.on = t.autoOn == true
-		auto.mode = (t.autoMode == "once" or t.autoMode == "farm") and t.autoMode or (auto.on and "once" or nil)
+		auto.mode = (t.autoMode == "once" or t.autoMode == "farm" or t.autoMode == "repeat") and t.autoMode or (auto.on and "once" or nil)
 		auto.farmCycle = tonumber(t.farmCycle)
 		auto.minValue = tonumber(t.autoMin) or 0
 		auto.delay = t.delayMode ~= false
@@ -2509,7 +2509,7 @@ local function loadSettings()
 	-- these settings were carried over by a hop: Auto Join turns itself off so it
 	-- cannot hop away while you are stealing the egg
 	-- ONCE: done after this join (mode cleared). FARM: stays in farm mode but WAITING for the next cycle.
-	if fromHop and auto.on and t.keep ~= true then   -- keep: the DELAY VIP hop leaves auto join as it was
+	if fromHop and auto.on and t.keep ~= true and auto.mode ~= "repeat" then   -- keep: the DELAY VIP hop leaves auto join as it was; REPEAT never turns off
 		auto.on = false
 		if auto.mode == "once" then auto.mode = nil end
 		saveSettings()
@@ -3511,7 +3511,7 @@ local function refreshAutoUI(animate)
 		return
 	end
 	local on, farm = auto.on, auto.mode == "farm"
-	autoVal.Text = on and (farm and L("a_farm") or L("a_once")) or (farm and L("a_wait") or L("a_off"))
+	autoVal.Text = on and (farm and L("a_farm") or auto.mode == "repeat" and L("a_repeat") or L("a_once")) or (farm and L("a_wait") or L("a_off"))
 	local box  = on and C.select or C.box
 	local text = on and C.white or (farm and C.ashLite or C.ash)
 	if animate then
@@ -4113,6 +4113,7 @@ local function joinServer(a)
 	end
 	saveTarget(a)
 	if auto.mode == "farm" then auto.farmCycle = math.max(auto.farmCycle or 0, auto.cycleOf(a)) end
+	auto.repMark(a)   -- REPEAT skips this egg name for the rest of its cycle (any join counts, manual too)
 	do
 		local via = ACC.via or "game"
 		-- LAST JOIN + ACTIVITY (the file is written before the teleport, the next server reads it)
@@ -4276,17 +4277,51 @@ auto.eggRule = function(a)
 	return nil
 end
 
-local function tryAutoJoin(a)
-	if not auto.on or joining or stopped or ACC.hopping or not auto.keyed() then return end
-	if not a or a.robbed or isExpired(a) or autoDone[a.jobId] then return end
-	if a.jobId == game.JobId then return end
-	if auto.secsLeft(a) < (tonumber(CONFIG.JOIN_CUTOFF) or 20) then return end   -- too late to steal anything
+-- REPEAT (Dec 24): auto join stays on. An egg NAME you joined is skipped until its cycle ends (auto.rep[name] = that cycle);
+-- any other egg name that reaches the join value still pulls you, even out of the server you are in. Saved in a file (survives hops).
+auto.REP_FILE, auto.rep = "PVFinder_repeat.json", {}
+pcall(function()
+	if type(isfile) == "function" and type(readfile) == "function" and isfile(auto.REP_FILE) then
+		local d = HttpService:JSONDecode(readfile(auto.REP_FILE))
+		for k, v in pairs(type(d) == "table" and d or {}) do   -- { name = { c = cycle, t = when } }; older than 20 min = its cycle is long over
+			if type(k) == "string" and type(v) == "table" and tonumber(v.c) and os.time() - (tonumber(v.t) or 0) < 1200 then auto.rep[k] = { c = tonumber(v.c), t = tonumber(v.t) } end
+		end
+	end
+end)
+auto.repBlocked = function(a)
+	local r = auto.rep[norm(a.egg)]
+	return r ~= nil and r.c >= auto.cycleOf(a)
+end
+auto.repMark = function(a)
+	local k, c = norm(a.egg), auto.cycleOf(a)
+	if k == "" then return end
+	auto.rep[k] = { c = math.max((auto.rep[k] or {}).c or c, c), t = os.time() }
+	if type(writefile) == "function" then pcall(writefile, auto.REP_FILE, HttpService:JSONEncode(auto.rep)) end
+end
+
+local function autoWants(a)
+	if not a or a.robbed or isExpired(a) or autoDone[a.jobId] then return false end
+	if a.jobId == game.JobId then return false end
+	if auto.secsLeft(a) < (tonumber(CONFIG.JOIN_CUTOFF) or 20) then return false end   -- too late to steal anything
+	if auto.mode == "repeat" and auto.repBlocked(a) then return false end   -- REPEAT: this egg name was joined this cycle
 	-- EGGS tab: the egg's own value wins over MIN JOIN (nil = MIN JOIN, -1 = never, 0 = any)
 	local own = auto.eggRule(a)
-	if own ~= nil and own < 0 then return end
-	if (a.valueNum or 0) < (own or auto.minValue) then return end
-	if not passes(a, own ~= nil) then return end
-	if ACC.meBlack and ACC.srvOf(a) == "Whitelist" then return end   -- can't join it: never auto-join
+	if own ~= nil and own < 0 then return false end
+	if (a.valueNum or 0) < (own or auto.minValue) then return false end
+	if not passes(a, own ~= nil) then return false end
+	if ACC.meBlack and ACC.srvOf(a) == "Whitelist" then return false end   -- can't join it: never auto-join
+	return true
+end
+
+local function tryAutoJoin(a)
+	if not auto.on or joining or stopped or ACC.hopping or not auto.keyed() then return end
+	if not autoWants(a) then return end
+	-- REPEAT: when several eggs qualify, take the one worth the most
+	if auto.mode == "repeat" then
+		for _, x in ipairs(alerts) do
+			if x ~= a and (x.valueNum or 0) > (a.valueNum or 0) and autoWants(x) then a = x end
+		end
+	end
 	autoDone[a.jobId] = true
 	ACC.via = "auto"
 	joinServer(a)
@@ -5443,8 +5478,8 @@ do
 	if t and t.egg and t.jobId and t.jobId == game.JobId then
 		target = t
 		FX.log(L("l_arrive", tostring(t.egg)))
-		-- arrived in the egg's server: Auto Join switches off (re-enable it when you are done)
-		if auto.on then
+		-- arrived in the egg's server: Auto Join switches off (re-enable it when you are done); REPEAT stays on
+		if auto.on and auto.mode ~= "repeat" then
 			auto.on = false
 			if auto.mode == "once" then auto.mode = nil end
 			saveSettings()
@@ -6002,7 +6037,7 @@ end)
 	local RAR_NAMES, RAR_ID = {}, {}
 	for _, o in ipairs(RARITY.options) do RAR_NAMES[#RAR_NAMES + 1] = o.label RAR_ID[o.label] = o.id end
 	local function rarName(id) for _, o in ipairs(RARITY.options) do if o.id == id then return o.label end end return "All" end
-	local MODE_NAME = { once = "Join once", farm = "Join farm" }
+	local MODE_NAME = { once = "Join once", farm = "Join farm", ["repeat"] = "Repeat" }
 	local ST = {
 		showMin = lbl(filters.minValue), minJoin = lbl(auto.minValue), rarity = rarName(filters.rarity),
 		sort = ((filters.sort or CONFIG.SORT) == "newest") and "Newest first" or "Strongest first",
@@ -6056,15 +6091,15 @@ end)
 			if paintAuto then paintAuto() end
 			return
 		end
-		local mode = (o == "Join once" and "once") or (o == "Join farm" and "farm") or nil
+		local mode = (o == "Join once" and "once") or (o == "Join farm" and "farm") or (o == "Repeat" and "repeat") or nil
 		if mode then auto.mode, auto.on, auto.farmCycle = mode, true, nil
 		else auto.mode, auto.on, auto.farmCycle = nil, false, nil end
 		refreshAutoUI(true)
 		saveSettings()
-		FX.log(L("l_mode", mode == "once" and L("a_once") or mode == "farm" and L("a_farm") or L("a_off")))
+		FX.log(L("l_mode", mode == "once" and L("a_once") or mode == "farm" and L("a_farm") or mode == "repeat" and L("a_repeat") or L("a_off")))
 	end
-	paintAuto = T:choice("Auto join", "autoMode", { "Off", "Join once", "Join farm" }, pickMode,
-		"Join once: joins one egg, then turns off. Join farm: joins one, then re-arms when the next cycle's Secret / Eternal / Divine egg spawns. Key users only.", ST)
+	paintAuto = T:choice("Auto join", "autoMode", { "Off", "Join once", "Join farm", "Repeat" }, pickMode,
+		"Join once: joins one egg, then turns off. Join farm: joins one, then re-arms when the next cycle's Secret / Eternal / Divine egg spawns. Repeat: stays on and always goes for the best egg, but skips an egg name you already joined this cycle. Key users only.", ST)
 	local paintMin = T:choice("Min join", "minJoin", PRE, function(o) local v = parse(o) if v then setMinJoin(v) end end,
 		"How much an egg must be worth per second before Auto join takes it.", ST)
 	T:input("Custom min join", "Type a value, e.g. 40B", function(text, enter)
@@ -6206,7 +6241,7 @@ end)
 				local left = (Sx and not Sx.free) and (Sx.unlimited and "No limit" or ACC.fmtLeft(Sx.expireClock - os.clock())) or "-"
 				local shown = 0
 				for _, a in ipairs(alerts) do if passes(a) then shown = shown + 1 end end
-				local mode = auto.keyed() and (auto.on and (auto.mode == "farm" and "Farm (armed)" or "Once (armed)") or (auto.mode == "farm" and "Farm (waiting)" or "Off")) or "Key only"
+				local mode = auto.keyed() and (auto.on and (auto.mode == "farm" and "Farm (armed)" or auto.mode == "repeat" and "Repeat (on)" or "Once (armed)") or (auto.mode == "farm" and "Farm (waiting)" or "Off")) or "Key only"
 				local J = FX.last
 				local lastTxt = (J and J.egg) and (tostring(J.egg) .. "  " .. formatValue(tonumber(J.value) or 0) .. "/s") or "None yet"
 				UI.homeStats({
