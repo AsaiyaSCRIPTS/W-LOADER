@@ -1271,6 +1271,11 @@ local C, Gui, Win, UI, notify = {}, nil, nil, {refresh = {}, repaint = {}, activ
 			if not moved then UI.minimize(false) end
 		end)
 	end
+	-- Left Shift minimises the window, or opens it again (ignored while typing in chat or a text box)
+	conn(UIS.InputBegan, function(i, typing)
+		if typing or i.KeyCode ~= Enum.KeyCode.LeftShift or UIS:GetFocusedTextBox() then return end
+		UI.minimize(Win.Visible)
+	end)
 
 	----------------------------------------------------------------- Home + tab view, the page-bar box and the Active-functions sidebar
 	local home = F(Win, 0, TITLE_H, W, WH - TITLE_H)
