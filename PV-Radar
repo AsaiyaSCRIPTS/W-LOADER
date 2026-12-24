@@ -795,8 +795,9 @@ I18N.T = {
 		a_farmbtn = "JOIN FARM", a_farmdesc = "Re-arms itself when the next cycle's S/E/D egg spawns.", a_offbtn = "TURN OFF",
 		delays = "DELAYS", d_title = "DELAYS", d_site = "DELAY SITE", d_vip = "DELAY VIP",
 		d_hide = "HIDE FROM SITE",
-		d_sitedesc = "Eggs at your DELAY MIN or more reach the sites this many seconds after your panel.",
-		d_min = "DELAY MIN / SEC", d_mindesc = "Only eggs worth this much or more get DELAY SITE. MIN JOIN no longer changes it.",
+		d_sitedesc = "Eggs worth the DELAY SITE value or more reach the sites this many seconds after your panel - they still send.",
+		d_dmin = "DELAY SITE VALUE",
+		d_min = "HIDE VALUE", d_mindesc = "HIDE FROM SITE hides eggs worth this much or more; cheaper eggs still reach the sites.",
 		d_vipdesc = "How long you stay after joining, then you hop. With HIDE FROM SITE off, the sites get the egg after that.",
 		join = "Join", robbed = "Robbed", ago_s = "%ds ago", ago_m = "%dm ago",
 		b_verifying = "Verifying", b_verified = "Verified!", b_hello = "Hello <b>%s</b>", b_welcomeback = "Welcome back",
@@ -825,8 +826,9 @@ I18N.T = {
 		a_farmbtn = "FARMEO", a_farmdesc = "Se vuelve a activar cuando sale el huevo S/E/D del siguiente ciclo.", a_offbtn = "APAGAR",
 		delays = "ESPERAS", d_title = "ESPERAS", d_site = "ESPERA SITIO", d_vip = "ESPERA VIP",
 		d_hide = "OCULTAR DEL SITIO",
-		d_sitedesc = "Los huevos desde tu ESPERA MÍN llegan a los sitios estos segundos después que a tu panel.",
-		d_min = "ESPERA MÍN / SEG", d_mindesc = "Solo los huevos que valen esto o más tienen ESPERA SITIO. MIN JOIN ya no lo cambia.",
+		d_sitedesc = "Los huevos que valen el valor de ESPERA SITIO o más llegan a los sitios estos segundos después que a tu panel - igual se envían.",
+		d_dmin = "VALOR ESPERA SITIO",
+		d_min = "VALOR OCULTAR", d_mindesc = "OCULTAR DEL SITIO oculta los huevos que valen esto o más; los más baratos sí llegan a los sitios.",
 		d_vipdesc = "Cuánto te quedas al entrar, luego saltas. Con OCULTAR DEL SITIO apagado, los sitios reciben el huevo después.",
 		join = "Unirse", robbed = "Robado", ago_s = "hace %ds", ago_m = "hace %dm",
 		b_verifying = "Verificando", b_verified = "¡Verificado!", b_hello = "Hola <b>%s</b>", b_welcomeback = "Bienvenido de nuevo",
@@ -1055,7 +1057,7 @@ local cards    = {}     -- [alert] = { wrap=, card=, sub=, items= }
 -- auto join.  on = armed (will join the next egg).  mode = nil | "once" | "farm".
 -- farm + not on = WAITING for the next cycle's Secret/Eternal/Divine egg.
 -- farmCycle = cycle number of the egg we last joined for (a new cycle must be LATER than this).
-local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true, delaySec = 8, vipDelay = true, vipSec = 30, delayMin = 0, hideSite = true }   -- the VIP's DELAYS box
+local auto       = { on = false, minValue = 0, mode = nil, farmCycle = nil, delay = true, delaySec = 8, vipDelay = true, vipSec = 30, delayMin = 0, siteMin = 0, hideSite = true }   -- the VIP's DELAYS box (delayMin = HIDE cutoff, siteMin = DELAY SITE cutoff)
 -- cycle number of an alert, on the relay's clock when it has one (this device's clock can be off)
 auto.cycleOf = function(a)
 	if a.cyc then return a.cyc end
@@ -1089,7 +1091,7 @@ local SETTINGS_FILE = "PVFinder_settings.json"
 
 local function saveSettings()
 	if type(writefile) ~= "function" then return end
-	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
+	pcall(writefile, SETTINGS_FILE, HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort }))
 end
 
 local function loadSettings()
@@ -1114,7 +1116,8 @@ local function loadSettings()
 		auto.vipDelay = t.vipDelay ~= false
 		auto.hideSite = t.hideSite ~= false
 		auto.vipSec = math.clamp(tonumber(t.vipSec) or 30, 5, 120)
-		auto.delayMin = tonumber(t.delayMin) or auto.minValue   -- DELAY MIN (Dec 22): starts at the old MIN JOIN
+		auto.delayMin = tonumber(t.delayMin) or auto.minValue   -- DELAY MIN (Dec 22): now the HIDE FROM SITE cutoff
+		auto.siteMin = tonumber(t.siteMin) or auto.delayMin   -- DELAY SITE cutoff (new): older saves fall back to the HIDE cutoff so behaviour is unchanged
 		filters.minValue = tonumber(t.showMin) or 0
 		if type(t.rarity) == "string" then filters.rarity = t.rarity end
 		if t.sort == "value" or t.sort == "newest" then filters.sort = t.sort end
@@ -1933,7 +1936,7 @@ do
 	local D = {}
 	auto.dPop = D
 	local frame = mk("Frame", {
-		Size = UDim2.new(1, -16, 0, 340), Position = UDim2.new(0, 8, 0, POPUP_Y), BackgroundColor3 = C.popup,
+		Size = UDim2.new(1, -16, 0, 400), Position = UDim2.new(0, 8, 0, POPUP_Y), BackgroundColor3 = C.popup,
 		Visible = false, ZIndex = 20,
 	}, body)
 	corner(frame, 10)
@@ -1947,7 +1950,7 @@ do
 	-- HIDE FROM SITE (Dec 23): on = new eggs of a server you join never go to the sites or their History that wave (the relay does it)
 	do
 		local btn = mk("TextButton", {
-			Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, 116), BackgroundColor3 = C.card,
+			Size = UDim2.new(1, -24, 0, 28), Position = UDim2.new(0, 12, 0, 172), BackgroundColor3 = C.card,
 			Text = "", AutoButtonColor = false, ZIndex = 22,
 		}, frame)
 		corner(btn, 7)
@@ -2043,20 +2046,69 @@ do
 	D.site = section(32, "d_site", "d_sitedesc", 1, 300,
 		function() return auto.delay end, function(v) auto.delay = v end,
 		function() return auto.delaySec end, function(v) auto.delaySec = v end)
-	-- DELAY MIN (Dec 22): the value an egg needs for DELAY SITE (was MIN JOIN). Same scale as the MIN JOIN slider.
+	-- DELAY SITE VALUE (Dec 24): eggs worth this or more get the DELAY SITE wait (they still send). Its own cutoff, separate from HIDE.
+	do
+		local M2 = {}
+		I18N.bind(mk("TextLabel", {
+			Size = UDim2.new(0.6, -12, 0, 18), Position = UDim2.new(0, 12, 0, 116), BackgroundTransparency = 1,
+			Text = "", TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 11,
+			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
+		}, frame), "d_dmin")
+		M2.num = mk("TextLabel", {
+			Size = UDim2.new(0.4, -12, 0, 18), Position = UDim2.new(0.6, 0, 0, 116), BackgroundTransparency = 1,
+			Text = "0", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14,
+			TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21,
+		}, frame)
+		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 138), BackgroundTransparency = 1, ZIndex = 21 }, frame)
+		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 6), BackgroundColor3 = C.track, ZIndex = 21 }, area)
+		corner(bar, 3)
+		M2.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite, ZIndex = 22 }, bar)
+		corner(M2.fill, 3)
+		for _, t in ipairs({ { "0", 0, 0 }, { "M", valueToPos(1e6), 0.5 }, { "B", valueToPos(1e9), 0.5 }, { "T", valueToPos(1e12), 0.5 }, { "Qa", 1, 1 } }) do
+			mk("TextLabel", {
+				Size = UDim2.new(0, 24, 0, 12), Position = UDim2.new(t[2], 0, 0, 16), AnchorPoint = Vector2.new(t[3], 0),
+				BackgroundTransparency = 1, Text = t[1], TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 9, ZIndex = 21,
+			}, area)
+		end
+		M2.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.white, ZIndex = 23 }, area)
+		corner(M2.dot, 9)
+		M2.draw = function()
+			local k = math.clamp(valueToPos(tonumber(auto.siteMin) or 0), 0, 1)
+			M2.fill.Size = UDim2.new(k, 0, 1, 0); M2.dot.Position = UDim2.new(k, 0, 0, 9)
+			M2.num.Text = fmt(tonumber(auto.siteMin) or 0) .. "/s"
+		end
+		local dragging = false
+		local function fromX(x)
+			local w = area.AbsoluteSize.X; if w <= 0 then return end
+			auto.siteMin = posToValue(math.clamp((x - area.AbsolutePosition.X) / w, 0, 1)); M2.draw()
+		end
+		area.InputBegan:Connect(function(i)
+			if i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch then dragging = true; fromX(i.Position.X) end
+		end)
+		UIS.InputChanged:Connect(function(i)
+			if dragging and (i.UserInputType == Enum.UserInputType.MouseMovement or i.UserInputType == Enum.UserInputType.Touch) then fromX(i.Position.X) end
+		end)
+		UIS.InputEnded:Connect(function(i)
+			if dragging and (i.UserInputType == Enum.UserInputType.MouseButton1 or i.UserInputType == Enum.UserInputType.Touch) then
+				dragging = false; saveSettings(); if ACC and ACC.tellAuto then ACC.tellAuto() end
+			end
+		end)
+		D.dmin = M2
+	end
+	-- HIDE VALUE (Dec 24): the value an egg needs to be hidden by HIDE FROM SITE (was the shared DELAY MIN). Same scale as MIN JOIN.
 	do
 		local M = {}
 		I18N.bind(mk("TextLabel", {
-			Size = UDim2.new(0.6, -12, 0, 18), Position = UDim2.new(0, 12, 0, 152), BackgroundTransparency = 1,
+			Size = UDim2.new(0.6, -12, 0, 18), Position = UDim2.new(0, 12, 0, 208), BackgroundTransparency = 1,
 			Text = "", TextColor3 = C.ash, Font = Enum.Font.GothamBold, TextSize = 11,
 			TextXAlignment = Enum.TextXAlignment.Left, ZIndex = 21,
 		}, frame), "d_min")
 		M.num = mk("TextLabel", {
-			Size = UDim2.new(0.4, -12, 0, 18), Position = UDim2.new(0.6, 0, 0, 152), BackgroundTransparency = 1,
+			Size = UDim2.new(0.4, -12, 0, 18), Position = UDim2.new(0.6, 0, 0, 208), BackgroundTransparency = 1,
 			Text = "0", TextColor3 = C.white, Font = Enum.Font.GothamBlack, TextSize = 14,
 			TextXAlignment = Enum.TextXAlignment.Right, ZIndex = 21,
 		}, frame)
-		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 174), BackgroundTransparency = 1, ZIndex = 21 }, frame)
+		local area = mk("Frame", { Size = UDim2.new(1, -36, 0, 30), Position = UDim2.new(0, 18, 0, 230), BackgroundTransparency = 1, ZIndex = 21 }, frame)
 		local bar = mk("Frame", { Size = UDim2.new(1, 0, 0, 6), Position = UDim2.new(0, 0, 0, 6), BackgroundColor3 = C.track, ZIndex = 21 }, area)
 		corner(bar, 3)
 		M.fill = mk("Frame", { Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = C.ashLite, ZIndex = 22 }, bar)
@@ -2070,7 +2122,7 @@ do
 		M.dot = mk("Frame", { Size = UDim2.new(0, 18, 0, 18), AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0, 9), BackgroundColor3 = C.white, ZIndex = 23 }, area)
 		corner(M.dot, 9)
 		I18N.bind(mk("TextLabel", {
-			Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, 206), BackgroundTransparency = 1,
+			Size = UDim2.new(1, -24, 0, 26), Position = UDim2.new(0, 12, 0, 262), BackgroundTransparency = 1,
 			Text = "", TextColor3 = C.light, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, ZIndex = 21,
 		}, frame), "d_mindesc")
@@ -2097,7 +2149,7 @@ do
 		end)
 		D.min = M
 	end
-	D.vip = section(238, "d_vip", "d_vipdesc", 5, 120,
+	D.vip = section(298, "d_vip", "d_vipdesc", 5, 120,
 		function() return auto.vipDelay end, function(v) auto.vipDelay = v end,
 		function() return auto.vipSec end, function(v) auto.vipSec = math.clamp(v, 5, 120) end)
 	D.pop.items = collect(frame)
@@ -2116,9 +2168,9 @@ do
 		auto.dBox.Visible = vip
 		auto.mjBox.Size, auto.ajBox.Size, auto.dBox.Size = w, w, w
 		if not vip and openPopup == D.pop then hidePopup(D.pop) end
-		auto.drawDelays(); D.drawHide(); D.site.draw(false); D.vip.draw(false); D.min.draw()
+		auto.drawDelays(); D.drawHide(); D.site.draw(false); D.vip.draw(false); D.min.draw(); D.dmin.draw()
 	end
-	auto.dVal.MouseButton1Click:Connect(function() D.drawHide(); D.site.draw(false); D.vip.draw(false); D.min.draw(); showPopup(D.pop) end)
+	auto.dVal.MouseButton1Click:Connect(function() D.drawHide(); D.site.draw(false); D.vip.draw(false); D.min.draw(); D.dmin.draw(); showPopup(D.pop) end)
 	auto.layout()
 end
 
@@ -2273,7 +2325,7 @@ local function joinServer(a)
 	local reloadUrl = (CONFIG.SCRIPT_URL ~= "" and CONFIG.SCRIPT_URL) or (type(env.EGG_SCRIPT_URL) == "string" and env.EGG_SCRIPT_URL) or ""
 	if q and reloadUrl ~= "" then
 		local tjson = HttpService:JSONEncode({ egg = a.egg, jobId = a.jobId, tier = a.tier })
-		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+		local sjson = HttpService:JSONEncode({ autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
 		pcall(q, ('if getgenv().EGG_Q==game.JobId then return end getgenv().EGG_Q=game.JobId; getgenv().EGG_SCRIPT_URL="%s"; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_TARGET=game:GetService("HttpService"):JSONDecode([==[%s]==]); getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(reloadUrl, tjson, sjson, reloadUrl))
 	end
 
@@ -3351,7 +3403,7 @@ ACC.hop = function(d)
 		local skip, try, list = {}, 0, nil
 		local q, url = queue_on_teleport or queueonteleport, CONFIG.SCRIPT_URL
 		if q and url ~= "" then
-			local s = HttpService:JSONEncode({ keep = true, autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
+			local s = HttpService:JSONEncode({ keep = true, autoOn = auto.on, autoMode = auto.mode, delayMode = auto.delay, delaySec = auto.delaySec, vipDelay = auto.vipDelay, vipSec = auto.vipSec, delayMin = auto.delayMin, siteMin = auto.siteMin, hideSite = auto.hideSite, farmCycle = auto.farmCycle, autoMin = auto.minValue, showMin = filters.minValue, rarity = filters.rarity, sort = filters.sort })
 			pcall(q, ('if getgenv().EGG_Q==game.JobId then return end getgenv().EGG_Q=game.JobId; getgenv().EGG_HUB_RUNNING=nil; getgenv().EGG_JOIN_SETTINGS=game:GetService("HttpService"):JSONDecode([==[%s]==]); loadstring(game:HttpGet("%s"))()'):format(s, url))
 		end
 		while not stopped do
@@ -3423,15 +3475,16 @@ end
 -- auto join on (armed, or FARM waiting for the next cycle): the radar's VIP hold (Dec 21, 2026) only waits for a VIP whose auto join is on
 ACC.autoOn = function() return auto.keyed() and (auto.on or auto.mode == "farm") and true or false end
 ACC.mj = function() return math.max(0, math.floor(tonumber(auto.minValue) or 0)) end   -- MIN JOIN (auto join only)
-ACC.hm = function() return math.max(0, math.floor(tonumber(auto.delayMin) or 0)) end   -- DELAY MIN (Dec 22): what the VIP hold uses
+ACC.hm = function() return math.max(0, math.floor(tonumber(auto.delayMin) or 0)) end   -- DELAY MIN (Dec 22): now the HIDE FROM SITE cutoff
+ACC.sm = function() return math.max(0, math.floor(tonumber(auto.siteMin) or 0)) end   -- DELAY SITE cutoff (new, Dec 24): eggs worth this or more get delayed but still send
 ACC.dm = function() return auto.delay ~= false end   -- DELAY SITE on (the VIP hold; auto join not needed)
 -- the DELAYS settings in one string, so a change in any of them is noticed
-ACC.dsig = function() return ("%s|%s|%d|%s|%d|%.0f"):format(tostring(auto.hideSite), tostring(ACC.dm()), auto.delaySec or 8, tostring(auto.vipDelay ~= false), auto.vipSec or 30, ACC.hm()) end
-ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f&dm=%s&hs=%d&dv=%s&vs=%d&hm=%.0f&hide=%s"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj(), ACC.dm() and "1" or "0", auto.delaySec or 8, auto.vipDelay ~= false and "1" or "0", auto.vipSec or 30, ACC.hm(), auto.hideSite and "1" or "0") end
+ACC.dsig = function() return ("%s|%s|%d|%s|%d|%.0f|%.0f"):format(tostring(auto.hideSite), tostring(ACC.dm()), auto.delaySec or 8, tostring(auto.vipDelay ~= false), auto.vipSec or 30, ACC.hm(), ACC.sm()) end
+ACC.who = function() return ("g=1&uid=%s&name=%s&job=%s&aj=%s&mj=%.0f&dm=%s&hs=%d&dv=%s&vs=%d&hm=%.0f&sm=%.0f&hide=%s"):format(ACC.q(LocalPlayer.UserId), ACC.q(LocalPlayer.Name), ACC.q(game.JobId), ACC.autoOn() and "1" or "0", ACC.mj(), ACC.dm() and "1" or "0", auto.delaySec or 8, auto.vipDelay ~= false and "1" or "0", auto.vipSec or 30, ACC.hm(), ACC.sm(), auto.hideSite and "1" or "0") end
 ACC.tellAuto = function()
 	local ws, v, mj, ds = ACC.ws, ACC.autoOn(), ACC.mj(), ACC.dsig()
 	if not ws or (ACC.ajSent == v and ACC.mjSent == mj and ACC.dmSent == ds) then return end
-	local msg = { aj = v, mj = mj, dm = ACC.dm(), hs = auto.delaySec or 8, dv = auto.vipDelay ~= false, vs = auto.vipSec or 30, hm = ACC.hm(), hide = auto.hideSite }
+	local msg = { aj = v, mj = mj, dm = ACC.dm(), hs = auto.delaySec or 8, dv = auto.vipDelay ~= false, vs = auto.vipSec or 30, hm = ACC.hm(), sm = ACC.sm(), hide = auto.hideSite }
 	if pcall(function() ws:Send(HttpService:JSONEncode(msg)) end) then ACC.ajSent, ACC.mjSent, ACC.dmSent = v, mj, ds end
 end
 ACC.setVip = function(v)   -- the radar says this player is the VIP: show DELAY MODE
